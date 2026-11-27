@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { useChurch } from '../context/ChurchContext';
 import { Plus, Users, Heart, Search, Copy, Check, Link, ChevronRight, Edit2, Trash2, Download } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { PUBLIC_URL } from '../utils/publicUrl';
 
 const SocialDashboard = () => {
   const { activeChurch } = useChurch();
@@ -190,7 +192,7 @@ const SocialDashboard = () => {
   };
 
   const handleCopyLink = (campaignId) => {
-    const link = `${window.location.origin}/cadastro-social/${campaignId}`;
+    const link = `${PUBLIC_URL}/cadastro-social/${campaignId}`;
     navigator.clipboard.writeText(link);
     setCopiedLink(campaignId);
     setTimeout(() => setCopiedLink(null), 2000);
@@ -199,14 +201,15 @@ const SocialDashboard = () => {
   if (!activeChurch) return null;
 
   return (
-    <div style={{ padding: '2rem 1rem', maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div className="sc-page" style={{ padding: '2rem 1rem', maxWidth: '1200px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <style>{scStyles}</style>
       
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-dark)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Heart size={20} color="white" />
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--surface-3)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Heart size={20} color="#ffffff" />
             </div>
             Social
           </h1>
@@ -216,23 +219,17 @@ const SocialDashboard = () => {
         </div>
         
         <button
+          type="button"
           onClick={() => { setEditingCampaignId(null); setNewCampaign({ title: '', description: '', max_capacity: 100 }); setIsModalOpen(true); }}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '0.5rem',
-            padding: '0.75rem 1.25rem', borderRadius: '12px',
-            background: 'var(--primary)', color: 'white',
-            fontWeight: 600, fontSize: '0.9rem', border: 'none',
-            cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-          }}
-          onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
-          onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+          className="ts-btn-primary"
+          style={{ height: '44px', padding: '0 1.25rem', fontSize: '0.9rem' }}
         >
           <Plus size={18} />
           Nova Campanha
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
+      <div className="sc-grid">
         
         {/* Lista de Campanhas */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -257,12 +254,12 @@ const SocialDashboard = () => {
                   style={{
                     padding: '1.25rem', borderRadius: '16px',
                     background: isSelected ? 'var(--primary-light)' : 'var(--card-bg)',
-                    border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-color)'}`,
-                    cursor: 'pointer', transition: 'all 0.2s',
+                    border: `1px solid ${isSelected ? '#ffffff' : 'var(--border-color)'}`,
+                    cursor: 'pointer', transition: 'background-color 0.2s, border-color 0.2s',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: isSelected ? 'var(--primary-dark)' : 'var(--text-dark)' }}>{camp.title}</h4>
                       <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                         {camp.description || 'Sem descrição'}
@@ -276,22 +273,15 @@ const SocialDashboard = () => {
                           setNewCampaign({ title: camp.title, description: camp.description || '', max_capacity: camp.max_capacity });
                           setIsModalOpen(true);
                         }}
-                        style={{
-                          padding: '0.4rem', borderRadius: '8px', border: 'none',
-                          background: 'transparent', color: 'var(--text-muted)',
-                          cursor: 'pointer', transition: '0.2s'
-                        }}
+                        className="sc-icon-btn"
                         title="Editar Campanha"
                       >
                         <Edit2 size={18} />
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); handleCopyLink(camp.id); }}
-                        style={{
-                          padding: '0.4rem', borderRadius: '8px', border: 'none',
-                          background: 'transparent', color: copiedLink === camp.id ? 'var(--primary)' : 'var(--text-muted)',
-                          cursor: 'pointer', transition: '0.2s'
-                        }}
+                        className="sc-icon-btn"
+                        style={copiedLink === camp.id ? { color: '#4ade80' } : undefined}
                         title="Copiar Link Público"
                       >
                         {copiedLink === camp.id ? <Check size={18} /> : <Link size={18} />}
@@ -304,8 +294,8 @@ const SocialDashboard = () => {
                       <span>Cadastros: {regsCount} / {camp.max_capacity}</span>
                       <span>{Math.round(progress)}%</span>
                     </div>
-                    <div style={{ height: '6px', background: 'rgba(0,0,0,0.05)', borderRadius: '100px', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${progress}%`, background: progress >= 100 ? '#ef4444' : 'var(--primary)', borderRadius: '100px', transition: 'width 0.5s ease' }} />
+                    <div style={{ height: '6px', background: 'var(--surface-3)', borderRadius: '100px', overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${progress}%`, background: progress >= 100 ? '#f87171' : '#ffffff', borderRadius: '100px', transition: 'width 0.5s ease' }} />
                     </div>
                   </div>
                 </div>
@@ -315,25 +305,19 @@ const SocialDashboard = () => {
         </div>
 
         {/* Detalhes e Cadastros */}
-        <div style={{ background: 'var(--card-bg)', borderRadius: '20px', border: '1px solid var(--border-color)', padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
+        <div className="sc-detail" style={{ background: 'var(--card-bg)', borderRadius: '16px', border: '1px solid var(--border-color)', padding: '1.5rem', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           {selectedCampaign ? (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem', borderBottom: '1px solid var(--line-color)', paddingBottom: '1rem' }}>
                 <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-dark)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Users size={20} color="var(--primary)" />
+                  <Users size={20} color="#ffffff" />
                   Pessoas Cadastradas
                 </h3>
                 {registrations.length > 0 && (
                   <button
+                    type="button"
                     onClick={handleExportPDF}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.5rem',
-                      padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)',
-                      background: 'white', color: 'var(--text-dark)', fontSize: '0.85rem', fontWeight: 600,
-                      cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-1px)'}
-                    onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+                    className="ts-btn-secondary"
                   >
                     <Download size={16} />
                     Exportar
@@ -349,27 +333,28 @@ const SocialDashboard = () => {
                   <p>Nenhuma pessoa cadastrada nesta campanha ainda.</p>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', overflowY: 'auto', maxHeight: '600px' }}>
+                <div className="custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', overflowY: 'auto', maxHeight: '600px' }}>
                   {registrations.map(reg => (
-                    <div key={reg.id} style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '12px', background: 'var(--bg-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
+                    <div key={reg.id} style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '12px', background: 'var(--bg-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '0.95rem' }}>{reg.full_name}</div>
-                        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 1rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           <span>Doc: {reg.document_id}</span>
                           <span>Tel: {reg.phone}</span>
                         </div>
-                        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 1rem', marginTop: '0.25rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           <span>Idade: {reg.age}</span>
                           <span>Família: {reg.family_size} pessoas</span>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
-                        <button style={{ padding: '0.5rem', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }} title="Editar (Em breve)">
+                      <div style={{ display: 'flex', gap: '0.25rem', flexShrink: 0 }}>
+                        <button type="button" className="sc-icon-btn" title="Editar (Em breve)">
                           <Edit2 size={16} />
                         </button>
                         <button 
                           onClick={() => handleDeleteRegistration(reg.id)}
-                          style={{ padding: '0.5rem', background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', transition: '0.2s' }} 
+                          type="button"
+                          className="sc-icon-btn danger"
                           title="Remover Cadastro"
                         >
                           <Trash2 size={16} />
@@ -389,45 +374,48 @@ const SocialDashboard = () => {
       </div>
 
       {/* Modal Nova Campanha */}
-      {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '1rem' }}>
-          <div style={{ background: 'var(--card-bg, #ffffff)', padding: '2.5rem', borderRadius: '24px', width: '100%', maxWidth: '420px', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', border: '1px solid var(--border-color, #e2e8f0)' }}>
+      {isModalOpen && createPortal(
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '1rem' }}>
+          <div className="sc-modal" style={{ background: 'var(--surface)', color: 'var(--text-dark)', padding: '2.5rem', borderRadius: '16px', width: '100%', maxWidth: '420px', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto', boxShadow: '0 24px 60px rgba(0,0,0,0.6)', border: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Plus size={20} color="white" />
+              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                {editingCampaignId ? <Edit2 size={18} color="#000000" /> : <Plus size={20} color="#000000" />}
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-dark, #1e293b)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-dark)' }}>
                 {editingCampaignId ? 'Editar Campanha' : 'Nova Campanha'}
               </h3>
             </div>
             
             <form onSubmit={handleCreateCampaign} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-dark, #334155)', marginBottom: '0.5rem' }}>Nome da Campanha</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '0.5rem' }}>Nome da Campanha</label>
                 <input
                   type="text" required
                   placeholder="Ex: Cestas Básicas - Junho"
                   value={newCampaign.title}
                   onChange={e => setNewCampaign({...newCampaign, title: e.target.value})}
-                  style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid var(--border-color, #e2e8f0)', outline: 'none', fontSize: '0.95rem', background: 'var(--bg-color, #f8fafc)', color: 'var(--text-dark, #0f172a)' }}
+                  className="form-input"
+                  style={{ padding: '0.85rem 1rem', fontSize: '0.95rem' }}
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-dark, #334155)', marginBottom: '0.5rem' }}>Descrição (Opcional)</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '0.5rem' }}>Descrição (Opcional)</label>
                 <textarea
                   rows={3}
                   value={newCampaign.description}
                   onChange={e => setNewCampaign({...newCampaign, description: e.target.value})}
-                  style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid var(--border-color, #e2e8f0)', outline: 'none', resize: 'vertical', fontSize: '0.95rem', background: 'var(--bg-color, #f8fafc)', color: 'var(--text-dark, #0f172a)' }}
+                  className="form-input"
+                  style={{ padding: '0.85rem 1rem', resize: 'vertical', fontSize: '0.95rem' }}
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-dark, #334155)', marginBottom: '0.5rem' }}>Limite de Cadastros (Vagas)</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '0.5rem' }}>Limite de Cadastros (Vagas)</label>
                 <input
                   type="number" required min="1"
                   value={newCampaign.max_capacity}
                   onChange={e => setNewCampaign({...newCampaign, max_capacity: e.target.value})}
-                  style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid var(--border-color, #e2e8f0)', outline: 'none', fontSize: '0.95rem', background: 'var(--bg-color, #f8fafc)', color: 'var(--text-dark, #0f172a)' }}
+                  className="form-input"
+                  style={{ padding: '0.85rem 1rem', fontSize: '0.95rem' }}
                 />
               </div>
               
@@ -435,24 +423,50 @@ const SocialDashboard = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid var(--border-color, #e2e8f0)', background: 'transparent', color: 'var(--text-dark, #334155)', fontWeight: 700, cursor: 'pointer', transition: '0.2s' }}
+                  className="ts-btn-secondary"
+                  style={{ flex: 1, padding: '0.85rem', fontSize: '0.9rem' }}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: 'var(--primary, #3b82f6)', color: 'white', fontWeight: 700, cursor: 'pointer', boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)', transition: '0.2s' }}
+                  className="ts-btn-primary"
+                  style={{ flex: 1, padding: '0.85rem', fontSize: '0.9rem' }}
                 >
                   {editingCampaignId ? 'Salvar Alterações' : 'Criar Campanha'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>
   );
 };
+
+// Grade, botões de ícone e encaixe no celular (padrão escuro do site)
+const scStyles = `
+.sc-grid {
+  display: grid; gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.sc-icon-btn {
+  padding: 0.45rem; border-radius: 10px; border: none; cursor: pointer;
+  background: transparent; color: var(--text-muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background-color 0.15s, color 0.15s;
+}
+.sc-icon-btn:hover { background: var(--surface-3); color: #ffffff; }
+.sc-icon-btn.danger { color: #f87171; }
+.sc-icon-btn.danger:hover { background: rgba(239,68,68,0.14); color: #fca5a5; }
+@media (max-width: 768px) {
+  .sc-page { padding: 0.5rem 0 1.5rem !important; gap: 1.5rem !important; }
+  .sc-grid { gap: 1.5rem; }
+  .sc-detail { padding: 1.1rem !important; }
+  .sc-modal { padding: 1.5rem !important; }
+}
+`;
 
 export default SocialDashboard;

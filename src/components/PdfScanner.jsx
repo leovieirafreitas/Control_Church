@@ -225,7 +225,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
   const modalContent = (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'rgba(0,0,0,0.5)',
+      background: 'rgba(0,0,0,0.7)',
       display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
       animation: 'fadeIn 0.2s ease-out',
       backdropFilter: 'blur(4px)',
@@ -236,7 +236,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
         background: 'var(--surface)', borderRadius: '16px',
         width: '100%', maxWidth: '740px',
         display: 'flex', flexDirection: 'column',
-        boxShadow: '0 24px 64px rgba(0,0,0,0.3)',
+        boxShadow: '0 24px 64px rgba(0,0,0,0.6)', color: 'var(--text-dark)',
         border: '1px solid var(--border-color)',
         overflow: 'visible', margin: 'auto'
       }}>
@@ -245,7 +245,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
         <div style={{
           padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'linear-gradient(135deg, var(--primary-light) 0%, transparent 100%)',
+          background: 'transparent',
           borderTopLeftRadius: '16px', borderTopRightRadius: '16px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -258,8 +258,8 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
               </p>
             </div>
           </div>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-            <X size={22} />
+          <button onClick={onClose} className="btn-close" aria-label="Fechar" style={{ padding: '0.5rem', flexShrink: 0 }}>
+            <X size={20} />
           </button>
         </div>
 
@@ -278,10 +278,10 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
                 <div
                   onClick={() => !scanning && fileInputRef.current?.click()}
                   style={{
-                    border: '2px dashed var(--primary)',
+                    border: `2px dashed ${selectedVolunteer ? '#ffffff' : '#404040'}`,
                     borderRadius: '12px', padding: scanning ? '1.5rem 1rem' : '2.5rem 1rem',
                     textAlign: 'center', cursor: selectedVolunteer && !scanning ? 'pointer' : 'default',
-                    background: selectedVolunteer ? 'var(--primary-light)' : 'var(--bg-color)',
+                    background: selectedVolunteer ? 'rgba(255,255,255,0.04)' : 'var(--bg-color)',
                     transition: 'all 0.2s', opacity: selectedVolunteer ? 1 : 0.5,
                   }}
                 >
@@ -292,7 +292,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
                         {scanStatus || `Analisando ${fileName}...`}
                       </span>
                       {/* Progress bar */}
-                      <div style={{ width: '100%', maxWidth: '300px', height: '6px', background: 'rgba(59,130,246,0.2)', borderRadius: '999px', overflow: 'hidden' }}>
+                      <div style={{ width: '100%', maxWidth: '300px', height: '6px', background: 'var(--surface-3)', borderRadius: '999px', overflow: 'hidden' }}>
                         <div style={{ height: '100%', width: `${scanProgress}%`, background: 'var(--primary)', borderRadius: '999px', transition: 'width 0.3s ease' }} />
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{scanProgress}%</span>
@@ -335,7 +335,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
 
               {/* Tipo de arquivo + Preview */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 0.875rem', background: 'var(--bg-color)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.625rem 0.875rem', background: 'var(--bg-color)', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
                 {fileType === 'pdf' ? <FileText size={18} color="var(--primary)" /> : <Image size={18} color="var(--primary)" />}
                 <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-dark)' }}>{fileName}</span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>
@@ -344,22 +344,22 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
               </div>
 
               {/* Cards de Validação */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem' }}>
-                <div style={{ padding: '0.875rem', borderRadius: '10px', background: result.nameMatch?.score >= 0.4 ? '#dcfce7' : '#fee2e2', border: `1px solid ${result.nameMatch?.score >= 0.4 ? '#86efac' : '#fca5a5'}` }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: result.nameMatch?.score >= 0.4 ? '#15803d' : '#dc2626', marginBottom: '0.25rem' }}>NOME DO VOLUNTÁRIO</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+                <div style={{ padding: '0.875rem', borderRadius: '10px', background: result.nameMatch?.score >= 0.4 ? 'rgba(34,197,94,0.10)' : 'rgba(239,68,68,0.10)', border: `1px solid ${result.nameMatch?.score >= 0.4 ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'}` }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: result.nameMatch?.score >= 0.4 ? '#86efac' : '#fca5a5', marginBottom: '0.25rem' }}>NOME DO VOLUNTÁRIO</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    {result.nameMatch?.score >= 0.4 ? <CheckCircle size={18} color="#16a34a" /> : <AlertCircle size={18} color="#dc2626" />}
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: result.nameMatch?.score >= 0.4 ? '#15803d' : '#dc2626' }}>
+                    {result.nameMatch?.score >= 0.4 ? <CheckCircle size={18} color="#4ade80" /> : <AlertCircle size={18} color="#f87171" />}
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: result.nameMatch?.score >= 0.4 ? '#86efac' : '#fca5a5' }}>
                       {result.nameMatch?.score >= 0.4 && selectedVolunteer ? selectedVolunteer.name : 'Não encontrado'}
                     </span>
                   </div>
                 </div>
 
-                <div style={{ padding: '0.875rem', borderRadius: '10px', background: (result.destination?.nameFound || result.destination?.cnpjFound) ? '#dcfce7' : '#fee2e2', border: `1px solid ${(result.destination?.nameFound || result.destination?.cnpjFound) ? '#86efac' : '#fca5a5'}` }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: (result.destination?.nameFound || result.destination?.cnpjFound) ? '#15803d' : '#dc2626', marginBottom: '0.25rem' }}>DESTINO DO PAGAMENTO</div>
+                <div style={{ padding: '0.875rem', borderRadius: '10px', background: (result.destination?.nameFound || result.destination?.cnpjFound) ? 'rgba(34,197,94,0.10)' : 'rgba(239,68,68,0.10)', border: `1px solid ${(result.destination?.nameFound || result.destination?.cnpjFound) ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'}` }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: (result.destination?.nameFound || result.destination?.cnpjFound) ? '#86efac' : '#fca5a5', marginBottom: '0.25rem' }}>DESTINO DO PAGAMENTO</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    {(result.destination?.nameFound || result.destination?.cnpjFound) ? <CheckCircle size={18} color="#16a34a" /> : <AlertCircle size={18} color="#dc2626" />}
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: (result.destination?.nameFound || result.destination?.cnpjFound) ? '#15803d' : '#dc2626' }}>
+                    {(result.destination?.nameFound || result.destination?.cnpjFound) ? <CheckCircle size={18} color="#4ade80" /> : <AlertCircle size={18} color="#f87171" />}
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: (result.destination?.nameFound || result.destination?.cnpjFound) ? '#86efac' : '#fca5a5' }}>
                       {(result.destination?.nameFound || result.destination?.cnpjFound) ? 'Destino Correto' : 'Não identificado'}
                     </span>
                   </div>
@@ -367,25 +367,26 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
               </div>
 
               {/* Formulário de Registro */}
-              <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '10px', background: 'var(--surface)' }}>
+              <div style={{ padding: '1rem', border: '1px solid var(--border-color)', borderRadius: '12px', background: 'var(--surface-2)' }}>
                 <h4 style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-dark)', marginBottom: '1rem' }}>Confirmar Dados da Contribuição</h4>
-                <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>Data do Pagamento</label>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-soft)', marginBottom: '0.4rem' }}>Data do Pagamento</label>
                     <DatePicker
                       value={regDate}
                       onChange={setRegDate}
                     />
                   </div>
-                  <div style={{ flex: 1 }}>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>Valor Encontrado (R$)</label>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-soft)', marginBottom: '0.4rem' }}>Valor Encontrado (R$)</label>
                     <input
                       type="number"
                       step="0.01"
                       value={regAmount}
                       onChange={(e) => setRegAmount(e.target.value)}
                       placeholder="0.00"
-                      style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-color)', fontSize: '0.9rem', fontWeight: 700 }}
+                      className="form-input"
+                      style={{ padding: '0.625rem 0.85rem', fontSize: '0.9rem', fontWeight: 700 }}
                     />
                   </div>
                 </div>
@@ -395,7 +396,7 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
               {result.rawTextPreview && (
                 <div>
                   <h4 style={{ fontWeight: 600, fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Texto extraído do documento:</h4>
-                  <div style={{ background: 'var(--bg-color)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.75rem', fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap', maxHeight: '100px', overflowY: 'auto', fontFamily: 'monospace' }}>
+                  <div style={{ background: 'var(--bg-color)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.75rem', fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap', maxHeight: '100px', overflowY: 'auto', fontFamily: 'monospace' }}>
                     {result.rawTextPreview}…
                   </div>
                 </div>
@@ -405,16 +406,16 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
         </div>
 
         {/* ── Footer ── */}
-        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', background: 'var(--bg-color)', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px' }}>
+        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--line-color)', display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', background: 'transparent', borderBottomLeftRadius: '16px', borderBottomRightRadius: '16px' }}>
           <div>
             {step === 'result' && (
-              <button onClick={resetScanner} className="btn btn-outline" style={{ fontSize: '0.875rem' }}>
+              <button onClick={resetScanner} className="ts-btn-secondary" style={{ padding: '0.6rem 1rem' }}>
                 Analisar outro arquivo
               </button>
             )}
           </div>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button onClick={onClose} style={{ padding: '0.5rem 1rem', borderRadius: '8px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)', fontWeight: 500 }}>
+            <button onClick={onClose} style={{ padding: '0.5rem 1rem', borderRadius: '12px', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-soft)', fontWeight: 600 }}>
               Cancelar
             </button>
             {step === 'result' && (
@@ -427,7 +428,10 @@ const PdfScanner = ({ volunteers, tithes, churchSettings, onRegister, onClose })
                   await onRegister(selectedVolunteer.id, regAmount, regDate);
                   onClose();
                 }}
-                className="btn btn-primary" style={{ fontSize: '0.875rem', background: ((result.nameMatch?.score >= 0.4) && (result.destination?.nameFound || result.destination?.cnpjFound)) ? '#16a34a' : '#9ca3af', border: 'none', cursor: ((result.nameMatch?.score >= 0.4) && (result.destination?.nameFound || result.destination?.cnpjFound)) ? 'pointer' : 'not-allowed' }}
+                className="ts-btn-primary"
+                style={((result.nameMatch?.score >= 0.4) && (result.destination?.nameFound || result.destination?.cnpjFound))
+                  ? { padding: '0.6rem 1.25rem' }
+                  : { padding: '0.6rem 1.25rem', background: 'var(--surface-3)', color: '#737373', opacity: 1, cursor: 'not-allowed' }}
               >
                 {((result.nameMatch?.score >= 0.4) && (result.destination?.nameFound || result.destination?.cnpjFound)) ? 'Confirmar' : 'Validação Pendente'}
               </button>

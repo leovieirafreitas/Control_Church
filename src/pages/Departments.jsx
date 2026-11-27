@@ -79,7 +79,7 @@ const EditDepartmentModal = ({ department, onClose, onSaved }) => {
     <div className="modal-overlay">
       <div className="modal-content">
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--line-color)', flexShrink: 0 }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)' }}>Editar Departamento</h3>
           <button onClick={onClose} className="btn-close">
             <X size={20} color="var(--text-muted)" />
@@ -114,20 +114,20 @@ const EditDepartmentModal = ({ department, onClose, onSaved }) => {
                     style={{
                       display: 'flex', alignItems: 'center', gap: '0.75rem',
                       padding: '0.65rem 0.85rem', borderRadius: '10px', cursor: 'pointer',
-                      border: `1px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
-                      background: active ? 'var(--primary-light)' : 'white',
+                      border: `1px solid ${active ? '#ffffff' : 'var(--border-color)'}`,
+                      background: active ? 'var(--primary-light)' : 'var(--bg-color)',
                       transition: 'all 0.15s ease',
                     }}
                   >
                     <div style={{
                       width: '30px', height: '30px', borderRadius: '8px', flexShrink: 0,
-                      background: active ? 'linear-gradient(135deg, var(--primary), var(--primary-dark))' : 'var(--border-color)',
+                      background: active ? '#ffffff' : 'var(--surface-3)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.15s',
                     }}>
-                      <Building2 size={15} color="white" />
+                      <Building2 size={15} color={active ? '#000000' : '#a3a3a3'} />
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '0.875rem', fontWeight: active ? 700 : 500, color: active ? 'var(--primary-dark)' : 'var(--text-dark)' }}>
+                      <div style={{ fontSize: '0.875rem', fontWeight: active ? 700 : 500, color: active ? '#ffffff' : 'var(--text-soft)' }}>
                         {shortName}
                       </div>
                       <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
@@ -136,11 +136,11 @@ const EditDepartmentModal = ({ department, onClose, onSaved }) => {
                     </div>
                     <div style={{
                       width: '20px', height: '20px', borderRadius: '5px', flexShrink: 0,
-                      border: `2px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
-                      background: active ? 'var(--primary)' : 'transparent',
+                      border: `2px solid ${active ? '#ffffff' : '#404040'}`,
+                      background: active ? '#ffffff' : 'transparent',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.15s',
                     }}>
-                      {active && <Check size={13} color="white" />}
+                      {active && <Check size={13} color="#000000" strokeWidth={3} />}
                     </div>
                   </label>
                 );
@@ -150,14 +150,15 @@ const EditDepartmentModal = ({ department, onClose, onSaved }) => {
         </div>
 
         {/* Footer */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border-color)', background: 'var(--bg-color)' }}>
-          <button onClick={onClose} style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'white', color: 'var(--text-dark)', cursor: 'pointer', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '1.25rem 1.5rem', borderTop: '1px solid var(--line-color)' }}>
+          <button onClick={onClose} className="ts-btn-secondary" style={{ padding: '0.6rem 1.25rem' }}>
             Cancelar
           </button>
           <button
             onClick={handleSave}
             disabled={saving || !name.trim()}
-            style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--primary)', color: 'white', fontWeight: 600, fontFamily: 'Inter, sans-serif', display: 'flex', alignItems: 'center', gap: '0.4rem', opacity: (saving || !name.trim()) ? 0.7 : 1, cursor: (saving || !name.trim()) ? 'not-allowed' : 'pointer' }}
+            className="ts-btn-primary"
+            style={{ padding: '0.6rem 1.25rem', cursor: (saving || !name.trim()) ? 'not-allowed' : 'pointer' }}
           >
             <Check size={16} /> {saving ? 'Salvando...' : 'Salvar'}
           </button>
@@ -204,7 +205,7 @@ const AddDepartmentModal = ({ onClose, onSaved }) => {
     <div className="modal-overlay">
       <div className="modal-content">
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--line-color)', flexShrink: 0 }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)' }}>Novo Departamento</h3>
           <button onClick={onClose} className="btn-close">
             <X size={20} color="var(--text-muted)" />
@@ -243,24 +244,24 @@ const AddDepartmentModal = ({ onClose, onSaved }) => {
                       style={{
                         display: 'flex', alignItems: 'center', gap: '0.75rem',
                         padding: '0.65rem 0.85rem', borderRadius: '10px', cursor: 'pointer',
-                        border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-color)'}`,
-                        background: isSelected ? 'var(--primary-light)' : 'white',
+                        border: `1px solid ${isSelected ? '#ffffff' : 'var(--border-color)'}`,
+                        background: isSelected ? 'var(--primary-light)' : 'var(--bg-color)',
                         transition: 'all 0.15s ease',
                       }}
                     >
                       {/* Ícone */}
                       <div style={{
                         width: '30px', height: '30px', borderRadius: '8px', flexShrink: 0,
-                        background: isSelected ? 'linear-gradient(135deg, var(--primary), var(--primary-dark))' : 'var(--border-color)',
+                        background: isSelected ? '#ffffff' : 'var(--surface-3)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'background 0.15s',
                       }}>
-                        <Building2 size={15} color="white" />
+                        <Building2 size={15} color={isSelected ? '#000000' : '#a3a3a3'} />
                       </div>
 
                       {/* Nome da unidade */}
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '0.875rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--primary-dark)' : 'var(--text-dark)' }}>
+                        <div style={{ fontSize: '0.875rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#ffffff' : 'var(--text-soft)' }}>
                           {shortName}
                         </div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{church.city}</div>
@@ -269,12 +270,12 @@ const AddDepartmentModal = ({ onClose, onSaved }) => {
                       {/* Checkbox visual */}
                       <div style={{
                         width: '20px', height: '20px', borderRadius: '5px', flexShrink: 0,
-                        border: `2px solid ${isSelected ? 'var(--primary)' : 'var(--border-color)'}`,
-                        background: isSelected ? 'var(--primary)' : 'transparent',
+                        border: `2px solid ${isSelected ? '#ffffff' : '#404040'}`,
+                        background: isSelected ? '#ffffff' : 'transparent',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'all 0.15s',
                       }}>
-                        {isSelected && <Check size={13} color="white" />}
+                        {isSelected && <Check size={13} color="#000000" strokeWidth={3} />}
                       </div>
                     </label>
                   );
@@ -284,14 +285,15 @@ const AddDepartmentModal = ({ onClose, onSaved }) => {
           </div>
 
           {/* Footer */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border-color)', background: 'var(--bg-color)' }}>
-            <button type="button" onClick={onClose} style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'white', color: 'var(--text-dark)', cursor: 'pointer', fontWeight: 500, fontFamily: 'Inter, sans-serif' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', padding: '1.25rem 1.5rem', borderTop: '1px solid var(--line-color)' }}>
+            <button type="button" onClick={onClose} className="ts-btn-secondary" style={{ padding: '0.6rem 1.25rem' }}>
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim() || selectedChurchIds.length === 0}
-              style={{ padding: '0.5rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--primary)', color: 'white', fontWeight: 600, fontFamily: 'Inter, sans-serif', display: 'flex', alignItems: 'center', gap: '0.4rem', opacity: (saving || !name.trim() || selectedChurchIds.length === 0) ? 0.7 : 1, cursor: (saving || !name.trim() || selectedChurchIds.length === 0) ? 'not-allowed' : 'pointer' }}
+              className="ts-btn-primary"
+              style={{ padding: '0.6rem 1.25rem', cursor: (saving || !name.trim() || selectedChurchIds.length === 0) ? 'not-allowed' : 'pointer' }}
             >
               <Plus size={16} /> {saving ? 'Salvando...' : 'Cadastrar'}
             </button>
@@ -306,13 +308,13 @@ const AddDepartmentModal = ({ onClose, onSaved }) => {
 /* ─── Modal de Exclusão ────────────────────────────────────── */
 const DeleteDepartmentModal = ({ onCancel, onConfirm }) => {
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="modal-overlay" style={{ backdropFilter: 'blur(4px)', backgroundColor: 'rgba(0, 0, 0, 0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div className="animate-scale-up" style={{
-        maxWidth: '400px', width: '90%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)'
+        maxWidth: '400px', width: '90%', backgroundColor: 'var(--surface)', color: 'var(--text-dark)', borderRadius: '16px', overflow: 'hidden',
+        boxShadow: '0 24px 60px rgba(0,0,0,0.6)', border: '1px solid var(--border-color)'
       }}>
         <div style={{ padding: '2rem 2rem 1.5rem', textAlign: 'center' }}>
-          <div style={{ width: '64px', height: '64px', backgroundColor: '#fee2e2', color: '#ef4444', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+          <div style={{ width: '64px', height: '64px', backgroundColor: 'rgba(239,68,68,0.14)', color: '#f87171', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
             <Trash2 size={32} />
           </div>
           <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)', marginBottom: '0.5rem' }}>Excluir Departamento</h3>
@@ -320,9 +322,9 @@ const DeleteDepartmentModal = ({ onCancel, onConfirm }) => {
             Tem certeza que deseja excluir este departamento? Vínculos com voluntários serão afetados. Esta ação não pode ser desfeita.
           </p>
         </div>
-        <div style={{ padding: '1.25rem 2rem', backgroundColor: '#f8fafc', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem' }}>
-          <button onClick={onCancel} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.borderColor='#cbd5e1'} onMouseLeave={e=>e.target.style.borderColor='#e2e8f0'}>Cancelar</button>
-          <button onClick={onConfirm} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: '#ef4444', fontWeight: '700', color: 'white', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.background='#dc2626'} onMouseLeave={e=>e.target.style.background='#ef4444'}>Sim, Excluir</button>
+        <div style={{ padding: '1.25rem 2rem', borderTop: '1px solid var(--line-color)', display: 'flex', gap: '1rem' }}>
+          <button onClick={onCancel} className="ts-btn-secondary" style={{ flex: 1, padding: '0.85rem' }}>Cancelar</button>
+          <button onClick={onConfirm} className="dep-btn-danger">Sim, Excluir</button>
         </div>
       </div>
     </div>,
@@ -351,23 +353,17 @@ const Departments = () => {
   };
 
   return (
-    <div className="animate-fade-in flex-container" style={{ padding: '1.5rem 2rem', height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div className="animate-fade-in flex-container dep-page" style={{ padding: '1.5rem 2rem', height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <style>{depStyles}</style>
       <div style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Departamentos</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Gerencie os departamentos da igreja</p>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-dark)', margin: 0 }}>Departamentos</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>Gerencie os departamentos da igreja</p>
         </div>
         <button
           onClick={() => setIsAddModalOpen(true)}
-          style={{
-            borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-            display: 'flex', gap: '0.6rem', alignItems: 'center',
-            background: '#3b82f6', color: 'white', border: 'none',
-            fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-            boxShadow: '0 4px 10px rgba(59,130,246,0.3)', transition: 'all 0.2s'
-          }}
-          onMouseEnter={e => e.currentTarget.style.transform='translateY(-2px)'}
-          onMouseLeave={e => e.currentTarget.style.transform='translateY(0)'}
+          className="ts-btn-primary"
+          style={{ height: '44px', padding: '0 1.25rem', gap: '0.6rem' }}
         >
           <Plus size={18} /> Novo Departamento
         </button>
@@ -375,24 +371,18 @@ const Departments = () => {
 
 
 
-      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '24px', minHeight: 0, overflow: 'hidden' }}>
+      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '16px', minHeight: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem', flexWrap: 'wrap', flexShrink: 0 }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155', margin: 0 }}>Lista de Departamentos ({filteredDepartments.length})</h3>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)', margin: 0 }}>Lista de Departamentos ({filteredDepartments.length})</h3>
           <div style={{ position: 'relative', maxWidth: '320px', width: '100%' }}>
-            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', zIndex: 1 }} />
             <input
               type="text"
+              className="form-input"
               placeholder="Pesquisar departamento..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              style={{
-                width: '100%', padding: '0.65rem 1rem 0.65rem 2.6rem',
-                borderRadius: '20px', border: '1.5px solid #e2e8f0',
-                fontSize: '0.9rem', outline: 'none', fontWeight: 500,
-                boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-              }}
-              onFocus={e => e.target.style.borderColor = '#3b82f6'}
-              onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              style={{ padding: '0.65rem 1rem 0.65rem 2.6rem', fontSize: '0.9rem', fontWeight: 500 }}
             />
           </div>
         </div>
@@ -452,5 +442,18 @@ const Departments = () => {
     </div>
   );
 };
+
+// Botão de excluir e ajustes de celular (padrão escuro do site)
+const depStyles = `
+.dep-btn-danger {
+  flex: 1; padding: 0.85rem; border-radius: 12px; border: none; cursor: pointer;
+  background: #dc2626; color: #ffffff; font-family: inherit; font-size: 0.9rem; font-weight: 700;
+  transition: background-color 0.2s;
+}
+.dep-btn-danger:hover { background: #b91c1c; }
+@media (max-width: 768px) {
+  .dep-page { padding: 0.5rem 0 1.5rem !important; }
+}
+`;
 
 export default Departments;

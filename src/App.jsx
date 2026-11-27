@@ -7,6 +7,8 @@ import Departments from './pages/Departments';
 import Tithes from './pages/Tithes';
 import Notifications from './pages/Notifications';
 import NotificationsVisitors from './pages/NotificationsVisitors';
+import WhatsAppSettings from './pages/WhatsAppSettings';
+import Administradores from './pages/Administradores';
 import Login from './pages/Login';
 import PublicRegister from './pages/PublicRegister';
 import Members from './pages/Members';
@@ -73,6 +75,8 @@ function AppRoutes() {
             <Route path="tithes" element={<Tithes />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="notifications/visitantes" element={<NotificationsVisitors />} />
+            <Route path="whatsapp" element={<WhatsAppSettings />} />
+            <Route path="administradores" element={<Administradores />} />
             <Route path="feedback" element={<FeedbackDashboard />} />
             <Route path="social" element={<SocialDashboard />} />
           </Route>

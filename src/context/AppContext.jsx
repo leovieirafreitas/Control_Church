@@ -1,13 +1,39 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useChurch } from './ChurchContext';
+import { useAuth } from './AuthContext';
 
 const AppContext = createContext();
+
+// Colunas de church_settings que o navegador pode ler.
+// A chave do WhatsApp (evolution_apikey) fica de fora: ela só é usada no servidor.
+const CHURCH_SETTINGS_COLUMNS = [
+  'id',
+  'church_id',
+  'church_name',
+  'cnpj',
+  'pix_key',
+  'created_at',
+  'updated_at',
+  'visitor_auto_send_enabled',
+  'visitor_auto_send_time',
+  'visitor_auto_send_days',
+  'visitor_video_url',
+  'visitor_welcome_msg',
+  'visitor_coord_msg',
+  'visitor_send_interval',
+  'visitor_coord_check_enabled',
+  'visitor_coord_check_time',
+  'visitor_coord_check_days',
+  'visitor_coord_check_msg',
+  'evolution_instance',
+].join(', ');
 
 export const useApp = () => useContext(AppContext);
 
 export const AppProvider = ({ children }) => {
   const { activeChurch, churches } = useChurch();
+  const { user } = useAuth();
 
   const [departments, setDepartments] = useState([]);
   const [volunteers, setVolunteers] = useState([]);
@@ -71,8 +97,24 @@ export const AppProvider = ({ children }) => {
     localStorage.setItem('message_templates', JSON.stringify(templates));
   }, [templates]);
 
-  // Re-busca dados quando a igreja ativa mudar
+  // Re-busca dados quando a igreja ativa (ou o usuário logado) mudar.
+  // Só a equipe logada carrega os dados: as páginas públicas (/register,
+  // /confirmar, /decisoes, /pesquisa, /cadastro-social) não precisam deles,
+  // e quem não está logado não deve nem tentar ler visitantes e voluntários.
   useEffect(() => {
+    if (!user?.id) {
+      // Saiu do sistema (ou ainda não entrou): limpa o que estava na memória
+      setDepartments([]);
+      setVolunteers([]);
+      setMembers([]);
+      setVisitors([]);
+      setLeaders([]);
+      setTithes([]);
+      setChurchSettings(null);
+      setLoading(true);
+      return;
+    }
+
     if (activeChurch?.id) {
       fetchAll(activeChurch.id);
 
@@ -107,7 +149,7 @@ export const AppProvider = ({ children }) => {
         supabase.removeChannel(channel);
       };
     }
-  }, [activeChurch?.id]);
+  }, [activeChurch?.id, user?.id]);
 
   const defaultTemplatesList = [
     {
@@ -176,7 +218,7 @@ export const AppProvider = ({ children }) => {
       supabase.from('visitors').select('*').eq('church_id', churchId).order('name'),
       supabase.from('coordenadores').select('*').eq('church_id', churchId).order('name'),
       supabase.from('tithes').select('*').eq('church_id', churchId).order('date', { ascending: false }),
-      supabase.from('church_settings').select('*').eq('church_id', churchId).limit(1),
+      supabase.from('church_settings').select(CHURCH_SETTINGS_COLUMNS).eq('church_id', churchId).limit(1),
       supabase.from('message_templates').select('*').eq('church_id', churchId),
     ]);
     if (depts.data) setDepartments(depts.data);
@@ -211,7 +253,7 @@ export const AppProvider = ({ children }) => {
       .from('church_settings')
       .update(data)
       .eq('id', churchSettings?.id)
-      .select()
+      .select(CHURCH_SETTINGS_COLUMNS)
       .single();
     if (!error && updated) setChurchSettings(updated);
     return { error };
@@ -335,37 +377,10 @@ export const AppProvider = ({ children }) => {
   // ── Visitantes ────────────────────────────────────────────────
   const addVisitor = async (data) => {
     const churchId = data.churchId || activeChurch?.id;
-    let assignedLeaderId = data.assigned_leader_id || null;
-    let leaderFound = false;
-
-    // Se não tiver coordenador assinado ainda e tivermos o bairro, faz a auto-atribuição
-    if (!assignedLeaderId && data.neighborhood) {
-      // Prioriza coordenadores já carregados no estado, MAS verifica se pertencem à igreja correta
-      const sourceLeaders = (leaders.length > 0 && leaders[0].church_id === churchId) ? leaders : null;
-      
-      let matchingLeaders = sourceLeaders;
-      if (!matchingLeaders) {
-        const { data: res } = await supabase
-          .from('coordenadores')
-          .select('id, neighborhoods')
-          .eq('church_id', churchId);
-        matchingLeaders = res;
-      }
-
-      if (matchingLeaders) {
-        const matchedLeader = matchingLeaders.find(l => {
-          if (!l.neighborhoods) return false;
-          const list = l.neighborhoods.split(',').map(n => n.trim().toLowerCase());
-          return list.includes(data.neighborhood.trim().toLowerCase());
-        });
-        if (matchedLeader) {
-          assignedLeaderId = matchedLeader.id;
-          leaderFound = true;
-        }
-      }
-    } else if (assignedLeaderId) {
-      leaderFound = true;
-    }
+    // Coordenador escolhido pela equipe no formulário. Se ficar vazio, o banco
+    // escolhe sozinho pelo bairro (só entre coordenadores aprovados, ficando
+    // com o mais antigo do bairro) — ver supabase/seguranca-fase2.sql, item 3.
+    const assignedLeaderId = data.assigned_leader_id || null;
 
     const payload = {
       name: data.name,
@@ -388,36 +403,15 @@ export const AppProvider = ({ children }) => {
         setVisitors(prev => [...prev, created]);
       }
 
-      // FALLBACK: Notifica o administrador de forma não-bloqueante
-      if (!leaderFound) {
-        (async () => {
-          try {
-            const { getConnectedNumber, sendWhatsAppMessage } = await import('../utils/whatsapp');
-            const instance = churchSettings?.evolution_instance || 'Control_Church';
-            const apiKey = churchSettings?.evolution_apikey || import.meta.env.VITE_EVOLUTION_API_KEY;
-            const adminNumber = await getConnectedNumber(instance, apiKey);
-            
-            if (adminNumber) {
-              const churchName = churches.find(c => c.id === churchId)?.name || 'Chama Church';
-              const savedMsg = localStorage.getItem('system_alert_msg');
-              const defaultAlert = `*ALERTA DE CONTINGÊNCIA*\n\nNovo visitante em bairro *sem coordenador* mapeado!\n\nNome: *{{nome}}*\nTelefone: {{telefone}}\nBairro: {{bairro}}\nEstado Civil: {{estado_civil}}\nIdade: {{idade}}\nUnidade: {{unidade}}\n\nO contato foi salvo na "fila de espera" do sistema. Por favor, atribua um coordenador manualmente.`;
-              
-              const rawMsg = savedMsg || defaultAlert;
-              const alertMsg = rawMsg
-                .replace(/{{nome}}/g, data.name || '')
-                .replace(/{{telefone}}/g, data.phone || '')
-                .replace(/{{bairro}}/g, data.neighborhood || 'Não informado')
-                .replace(/{{estado_civil}}/g, data.maritalStatus || data.marital_status || 'Não informado')
-                .replace(/{{idade}}/g, data.age || 'Não informado')
-                .replace(/{{unidade}}/g, churchName)
-                .replace(/\\n/g, '\n');
-
-              await sendWhatsAppMessage(adminNumber, alertMsg, instance, apiKey);
-            }
-          } catch (err) {
-            console.error('Erro silencioso na notificação de contingência:', err);
-          }
-        })();
+      // FALLBACK: visitante ficou sem coordenador -> o servidor avisa a igreja
+      // no WhatsApp (a chave do WhatsApp fica só no servidor). Não bloqueia a tela.
+      if (!created.assigned_leader_id) {
+        supabase.functions
+          .invoke('whatsapp', { body: { action: 'visitor_alert', visitor_id: created.id } })
+          .then(({ error: alertError }) => {
+            if (alertError) console.error('Erro silencioso na notificação de contingência:', alertError);
+          })
+          .catch(err => console.error('Erro silencioso na notificação de contingência:', err));
       }
     }
     return { error, data: created };
@@ -530,10 +524,27 @@ export const AppProvider = ({ children }) => {
       phone: data.phone,
       neighborhoods: data.neighborhoods
     };
+    // Aprovação (coordenador que veio do link público): só manda se a tela pedir
+    if (data.aprovado !== undefined) payload.aprovado = !!data.aprovado;
 
     const { data: updated, error } = await supabase
       .from('coordenadores')
       .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+    if (!error && updated) {
+      setLeaders(prev => prev.map(l => l.id === id ? updated : l));
+    }
+    return { error, data: updated };
+  };
+
+  // Aprova um coordenador que se cadastrou pelo link público.
+  // Enquanto não for aprovado, ele não recebe visitantes automaticamente.
+  const approveLeader = async (id) => {
+    const { data: updated, error } = await supabase
+      .from('coordenadores')
+      .update({ aprovado: true })
       .eq('id', id)
       .select()
       .single();
@@ -649,6 +660,7 @@ export const AppProvider = ({ children }) => {
     leaders,
     addLeader,
     updateLeader,
+    approveLeader,
     deleteLeader,
     registerTithe,
     deleteTithe,

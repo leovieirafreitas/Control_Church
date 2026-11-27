@@ -10,6 +10,127 @@ import {
   MoreVertical, CheckCircle, AlertCircle
 } from 'lucide-react';
 import DatePicker from '../components/DatePicker';
+import { callWhatsApp } from '../utils/whatsapp';
+
+/* ─── Visual do site da igreja (igual nas 4 telas de Membresia) ───
+   Fundo #0a0a0a, cartões #141414 com borda #2e2e2e, destaque branco, letra DM Sans. */
+const MBR_STYLE = `
+.mbr-page { display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem; height: calc(100vh - 64px); overflow: hidden; color: #ffffff; }
+.mbr-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.mbr-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.2; }
+.mbr-sub { margin: 0.2rem 0 0; font-size: 0.9rem; color: #a3a3a3; }
+.mbr-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.mbr-actions .ts-btn-primary, .mbr-actions .ts-btn-secondary { height: 44px; padding: 0 1.25rem; font-size: 0.875rem; }
+
+.mbr-stats { flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.mbr-stat { background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.1rem 1.35rem; display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.mbr-stat-icon { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #262626; color: #ffffff; }
+.mbr-stat-icon.main { background: #ffffff; color: #000000; }
+.mbr-stat-icon.ok { background: rgba(34,197,94,0.12); color: #4ade80; }
+.mbr-stat-icon.warn { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.mbr-stat-icon.queue { background: rgba(249,115,22,0.12); color: #fb923c; }
+.mbr-stat-icon.bad { background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-stat-text { min-width: 0; }
+.mbr-stat-label { margin: 0; font-size: 0.72rem; font-weight: 600; color: #a3a3a3; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-stat-val { margin: 0.15rem 0 0; font-size: 2rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.mbr-page .card.mbr-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.5rem; box-shadow: none; }
+.mbr-card-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.mbr-card-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.mbr-count { background: #262626; color: #ffffff; border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+.mbr-search { position: relative; width: 100%; max-width: 320px; }
+.mbr-search > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-search input { width: 100%; padding: 0.65rem 1rem 0.65rem 2.6rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-family: inherit; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-search input::placeholder { color: #6b6b6b; }
+.mbr-search input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-scroll { flex: 1; min-height: 0; overflow: auto; }
+.mbr-page .table.mbr-table { background: transparent; color: #d4d4d4; }
+.mbr-page .table.mbr-table th { position: sticky; top: 0; z-index: 1; background: #141414; color: #a3a3a3; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #2e2e2e; }
+.mbr-page .table.mbr-table td { border-bottom: 1px solid #262626; color: #d4d4d4; font-size: 0.875rem; vertical-align: middle; }
+.mbr-page .table.mbr-table td.mbr-name { color: #ffffff; font-weight: 600; }
+.mbr-page .table.mbr-table tbody tr:hover { background: #1a1a1a; }
+.mbr-cell { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.mbr-muted { color: #a3a3a3; }
+.mbr-empty { padding: 3.5rem 1rem; text-align: center; color: #a3a3a3; background: #101010; border: 1px dashed #2e2e2e; border-radius: 16px; }
+
+.mbr-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mbr-modal { width: 100%; max-width: 500px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); color: #ffffff; color-scheme: dark; font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.mbr-modal button, .mbr-modal input { font-family: inherit; }
+.mbr-modal-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.5rem; border-bottom: 1px solid #262626; }
+.mbr-modal-head h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; letter-spacing: -0.01em; }
+.mbr-x { width: 34px; height: 34px; flex-shrink: 0; border: none; border-radius: 10px; background: transparent; color: #a3a3a3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+.mbr-x:hover { background: #262626; color: #ffffff; }
+.mbr-modal-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.35rem 1.5rem; }
+.mbr-modal-foot { flex-shrink: 0; display: flex; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid #262626; }
+.mbr-label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-req { color: #f87171; }
+.mbr-hint { margin: 0.4rem 0 0; font-size: 0.75rem; color: #a3a3a3; }
+/* Campos compartilhados (Dropdown, Autocomplete) dentro do modal: mesmo rótulo e espaçamento */
+.mbr-modal-body .form-group { margin-bottom: 0 !important; }
+.mbr-modal .form-group .form-label { margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-field { position: relative; }
+.mbr-field > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-input { width: 100%; padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-field > .mbr-input { padding-left: 2.5rem; }
+.mbr-input::placeholder { color: #6b6b6b; }
+.mbr-input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1rem; border-radius: 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+.mbr-btn:disabled { opacity: 0.5; cursor: default; }
+.mbr-btn-primary { background: #ffffff; color: #000000; border: 1px solid #ffffff; }
+.mbr-btn-primary:hover:not(:disabled) { background: #e5e5e5; border-color: #e5e5e5; }
+.mbr-btn-ghost { background: #1c1c1c; color: #ffffff; border: 1px solid #2e2e2e; }
+.mbr-btn-ghost:hover:not(:disabled) { background: #262626; }
+.mbr-btn-danger { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+.mbr-btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.24); color: #fecaca; }
+.mbr-confirm { padding: 2rem 1.75rem 1.5rem; text-align: center; }
+.mbr-confirm-icon { width: 60px; height: 60px; margin: 0 auto 1.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-confirm h3 { margin: 0 0 0.5rem; font-size: 1.2rem; font-weight: 700; color: #ffffff; }
+.mbr-confirm p { margin: 0; color: #a3a3a3; font-size: 0.92rem; line-height: 1.55; }
+.mbr-confirm p strong { color: #ffffff; }
+
+@media (max-width: 1100px) {
+  .mbr-page { height: auto; overflow: visible; }
+  .mbr-page .card.mbr-card { flex: none; }
+  .mbr-scroll { flex: none; max-height: 70vh; }
+}
+@media (max-width: 768px) {
+  .mbr-page { padding: 0.25rem 0 1rem; gap: 1rem; }
+  .mbr-title { font-size: 1.35rem; }
+  .mbr-actions { width: 100%; }
+  .mbr-actions > * { flex: 1 1 auto; }
+  .mbr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .mbr-stat { flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 0.9rem 1rem; }
+  .mbr-stat-icon { width: 36px; height: 36px; border-radius: 10px; }
+  .mbr-stat-icon svg { width: 18px; height: 18px; }
+  .mbr-stat-text { width: 100%; }
+  .mbr-stat-label { font-size: 0.66rem; white-space: normal; line-height: 1.35; }
+  .mbr-stat-val { font-size: 1.5rem; }
+  .mbr-page .card.mbr-card { padding: 1rem; }
+  .mbr-search { max-width: none; }
+  .mbr-page .table.mbr-table td.mbr-name { min-width: 150px; }
+  .mbr-modal-head, .mbr-modal-body, .mbr-modal-foot { padding-left: 1.15rem; padding-right: 1.15rem; }
+}
+`;
+
+/* Extras desta tela: departamentos para escolher, etiquetas e o aviso de boas-vindas */
+const VOL_STYLE = `
+.mbr-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.mbr-box { background: #1c1c1c; border: 1px solid #2e2e2e; border-radius: 12px; padding: 1rem; }
+.mbr-box-title { margin: 0 0 0.75rem; font-size: 0.68rem; font-weight: 700; color: #a3a3a3; text-transform: uppercase; letter-spacing: 0.06em; }
+.mbr-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; max-height: 132px; overflow-y: auto; padding: 0.1rem; }
+.mbr-chip { padding: 0.4rem 0.8rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer; background: #1c1c1c; color: #d4d4d4; border: 1px solid #2e2e2e; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.mbr-chip:hover { border-color: #525252; color: #ffffff; }
+.mbr-chip.on { background: #ffffff; color: #000000; border-color: #ffffff; }
+.mbr-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.mbr-tag { background: #1c1c1c; color: #d4d4d4; border: 1px solid #2e2e2e; padding: 2px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.mbr-toggle { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; padding: 0.75rem 0.9rem; border-radius: 12px; background: #1c1c1c; border: 1px solid #2e2e2e; transition: background-color 0.2s, border-color 0.2s; user-select: none; }
+.mbr-toggle span { font-size: 0.875rem; font-weight: 600; color: #a3a3a3; }
+.mbr-toggle.on { background: rgba(34,197,94,0.10); border-color: rgba(34,197,94,0.35); }
+.mbr-toggle.on span { color: #86efac; }
+.mbr-check { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #0a0a0a; border: 1.5px solid #525252; color: #0a0a0a; transition: background-color 0.2s, border-color 0.2s; }
+.mbr-toggle.on .mbr-check { background: #22c55e; border-color: #22c55e; }
+@media (max-width: 480px) { .mbr-grid2 { grid-template-columns: 1fr; } }
+`;
 
 /* ─── Modal de Novo Voluntário ─────────────────────────────── */
 const AddVolunteerModal = ({ onSave, onClose }) => {
@@ -69,19 +190,16 @@ const AddVolunteerModal = ({ onSave, onClose }) => {
 
         try {
           const instance = churchSettings?.evolution_instance || 'Control_Church';
-          const apiKey = churchSettings?.evolution_apikey || import.meta.env.VITE_EVOLUTION_API_KEY;
 
-          await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/message/sendText/${instance}`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'apikey': apiKey
-            },
-            body: JSON.stringify({
-              number: formattedNumber,
-              text: message
-            })
+          // Envio pelo servidor (função 'whatsapp'): a chave da Evolution não fica no navegador
+          const result = await callWhatsApp('send_text', {
+            instance,
+            number: formattedNumber,
+            text: message
           });
+          if (!result.ok) {
+            console.error('Erro ao enviar boas-vindas:', result.status, result.data);
+          }
         } catch (error) {
           console.error('Erro ao enviar boas-vindas:', error);
         }
@@ -95,70 +213,65 @@ const AddVolunteerModal = ({ onSave, onClose }) => {
   const filtered = departments.filter(d => d.name.toLowerCase().includes(deptSearch.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
 
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', zIndex: 9999 }}>
-      <div className="animate-scale-up" style={{ 
-        maxWidth: '500px', width: '95%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh'
-      }}>
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-dark)' }}>Novo Voluntário</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
-            <X size={20} color="var(--text-muted)" />
+    <div className="mbr-overlay">
+      <div className="mbr-modal animate-scale-up">
+        <div className="mbr-modal-head">
+          <h3>Novo Voluntário</h3>
+          <button type="button" onClick={onClose} className="mbr-x" aria-label="Fechar">
+            <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="custom-scrollbar" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto' }}>
+        <form onSubmit={handleSave} className="mbr-modal-body custom-scrollbar">
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nome Completo</label>
+            <label className="mbr-label">Nome completo</label>
             <input 
               type="text" 
               autoFocus
-              style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              className="mbr-input"
               value={name} 
               onChange={e => setName(e.target.value)} 
               required 
             />
           </div>
           
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mbr-grid2">
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>WhatsApp</label>
-              <div style={{ position: 'relative' }}>
-                <Phone size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <label className="mbr-label">WhatsApp</label>
+              <div className="mbr-field">
+                <Phone size={15} />
                 <input 
                   type="text" 
-                  style={{ width: '100%', padding: '0.75rem 0.75rem 0.75rem 2.2rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.85rem', outline: 'none', fontWeight: '500' }}
-                  onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                  className="mbr-input"
                   value={contact} 
                   onChange={handlePhoneChange} 
                 />
               </div>
             </div>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nascimento</label>
+              <label className="mbr-label">Nascimento</label>
               <DatePicker value={birthDate} onChange={setBirthDate} placeholder="00/00/0000" />
             </div>
           </div>
 
-          <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
-            <p style={{ fontSize: '0.65rem', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>Dados Auxiliares</p>
+          <div className="mbr-box">
+            <p className="mbr-box-title">Dados Auxiliares</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ position: 'relative' }}>
-                <Fingerprint size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <div className="mbr-field">
+                <Fingerprint size={15} />
                 <input 
                   type="text" 
                   placeholder="CPF (Opcional)"
-                  style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
+                  className="mbr-input"
                   value={cpf} onChange={handleCpfChange}
                 />
               </div>
-              <div style={{ position: 'relative' }}>
-                <Mail size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <div className="mbr-field">
+                <Mail size={15} />
                 <input 
                   type="email" 
                   placeholder="E-mail (Opcional)"
-                  style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
+                  className="mbr-input"
                   value={email} onChange={e => setEmail(e.target.value)}
                 />
               </div>
@@ -166,30 +279,24 @@ const AddVolunteerModal = ({ onSave, onClose }) => {
           </div>
 
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Departamentos <span style={{ color: '#ef4444' }}>*</span></label>
-            <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
-              <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <label className="mbr-label">Departamentos <span className="mbr-req">*</span></label>
+            <div className="mbr-field" style={{ marginBottom: '0.75rem' }}>
+              <Search size={15} />
               <input 
                 type="text" 
                 placeholder="Buscar departamento..." 
+                className="mbr-input"
                 value={deptSearch} 
                 onChange={e => setDeptSearch(e.target.value)}
-                style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
               />
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', maxHeight: '120px', overflowY: 'auto', padding: '0.25rem' }}>
+            <div className="mbr-chips custom-scrollbar">
               {filtered.map(d => (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => toggleDept(d.id)}
-                  style={{
-                    padding: '0.4rem 0.8rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600',
-                    cursor: 'pointer', transition: 'all 0.2s', border: '1.5px solid',
-                    background: departmentIds.includes(d.id) ? '#eff6ff' : 'white',
-                    borderColor: departmentIds.includes(d.id) ? '#3b82f6' : '#e2e8f0',
-                    color: departmentIds.includes(d.id) ? '#2563eb' : '#64748b'
-                  }}
+                  className={`mbr-chip${departmentIds.includes(d.id) ? ' on' : ''}`}
                 >
                   {d.name}
                 </button>
@@ -199,22 +306,18 @@ const AddVolunteerModal = ({ onSave, onClose }) => {
 
           <div 
             onClick={() => setSendWelcome(!sendWelcome)}
-            style={{ 
-              display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', padding: '0.75rem', 
-              background: sendWelcome ? '#f0fdf4' : '#f8fafc', borderRadius: '12px', border: '1px solid',
-              borderColor: sendWelcome ? '#bbf7d0' : '#e2e8f0', transition: '0.2s'
-            }}
+            className={`mbr-toggle${sendWelcome ? ' on' : ''}`}
           >
-            <div style={{ width: '20px', height: '20px', borderRadius: '6px', background: sendWelcome ? '#22c55e' : 'white', border: '2px solid', borderColor: sendWelcome ? '#22c55e' : '#cbd5e1', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: '0.2s' }}>
-              {sendWelcome && <Check size={12} color="white" strokeWidth={3} />}
+            <div className="mbr-check">
+              {sendWelcome && <Check size={12} strokeWidth={3} />}
             </div>
-            <span style={{ fontSize: '0.85rem', fontWeight: '600', color: sendWelcome ? '#166534' : '#64748b' }}>Enviar boas-vindas via WhatsApp</span>
+            <span>Enviar boas-vindas via WhatsApp</span>
           </div>
         </form>
 
-        <div style={{ padding: '1.25rem 1.75rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem', background: '#f8fafc' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer' }}>Cancelar</button>
-          <button onClick={handleSave} disabled={saving || !name.trim() || departmentIds.length === 0} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: 'var(--primary)', fontWeight: '700', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', opacity: (saving || !name.trim() || departmentIds.length === 0) ? 0.6 : 1 }}>
+        <div className="mbr-modal-foot">
+          <button type="button" onClick={onClose} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+          <button type="button" onClick={handleSave} disabled={saving || !name.trim() || departmentIds.length === 0} className="mbr-btn mbr-btn-primary">
             {saving ? 'Processando...' : <><UserPlus size={18} /> Cadastrar</>}
           </button>
         </div>
@@ -269,67 +372,62 @@ const EditVolunteerModal = ({ volunteer, departments, onSave, onClose }) => {
   const filtered = departments.filter(d => d.name.toLowerCase().includes(deptSearch.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
 
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', zIndex: 9999 }}>
-      <div className="animate-scale-up" style={{ 
-        maxWidth: '500px', width: '95%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh'
-      }}>
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-dark)' }}>Editar Voluntário</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
-            <X size={20} color="var(--text-muted)" />
+    <div className="mbr-overlay">
+      <div className="mbr-modal animate-scale-up">
+        <div className="mbr-modal-head">
+          <h3>Editar Voluntário</h3>
+          <button type="button" onClick={onClose} className="mbr-x" aria-label="Fechar">
+            <X size={20} />
           </button>
         </div>
 
-        <div className="custom-scrollbar" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto' }}>
+        <div className="mbr-modal-body custom-scrollbar">
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nome Completo</label>
+            <label className="mbr-label">Nome completo</label>
             <input 
               type="text" 
-              style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              className="mbr-input"
               value={name} 
               onChange={e => setName(e.target.value)} 
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mbr-grid2">
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>WhatsApp</label>
-              <div style={{ position: 'relative' }}>
-                <Phone size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <label className="mbr-label">WhatsApp</label>
+              <div className="mbr-field">
+                <Phone size={15} />
                 <input 
                   type="text" 
-                  style={{ width: '100%', padding: '0.75rem 0.75rem 0.75rem 2.2rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.85rem', outline: 'none', fontWeight: '500' }}
-                  onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                  className="mbr-input"
                   value={contact} 
                   onChange={handlePhoneChange} 
                 />
               </div>
             </div>
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nascimento</label>
+              <label className="mbr-label">Nascimento</label>
               <DatePicker value={birthDate} onChange={setBirthDate} placeholder="00/00/0000" />
             </div>
           </div>
 
-          <div style={{ background: '#f8fafc', padding: '1rem', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+          <div className="mbr-box">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ position: 'relative' }}>
-                <Fingerprint size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <div className="mbr-field">
+                <Fingerprint size={15} />
                 <input 
                   type="text" 
                   placeholder="CPF"
-                  style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
+                  className="mbr-input"
                   value={cpf} onChange={handleCpfChange}
                 />
               </div>
-              <div style={{ position: 'relative' }}>
-                <Mail size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <div className="mbr-field">
+                <Mail size={15} />
                 <input 
                   type="email" 
                   placeholder="E-mail"
-                  style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
+                  className="mbr-input"
                   value={email} onChange={e => setEmail(e.target.value)}
                 />
               </div>
@@ -337,30 +435,24 @@ const EditVolunteerModal = ({ volunteer, departments, onSave, onClose }) => {
           </div>
 
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Departamentos <span style={{ color: '#ef4444' }}>*</span></label>
-            <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
-              <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <label className="mbr-label">Departamentos <span className="mbr-req">*</span></label>
+            <div className="mbr-field" style={{ marginBottom: '0.75rem' }}>
+              <Search size={15} />
               <input 
                 type="text" 
                 placeholder="Buscar departamento..." 
+                className="mbr-input"
                 value={deptSearch} 
                 onChange={e => setDeptSearch(e.target.value)}
-                style={{ width: '100%', padding: '0.7rem 0.75rem 0.7rem 2.2rem', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem', outline: 'none' }}
               />
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', maxHeight: '120px', overflowY: 'auto', padding: '0.25rem' }}>
+            <div className="mbr-chips custom-scrollbar">
               {filtered.map(d => (
                 <button
                   key={d.id}
                   type="button"
                   onClick={() => toggleDept(d.id)}
-                  style={{
-                    padding: '0.4rem 0.8rem', borderRadius: '12px', fontSize: '0.75rem', fontWeight: '600',
-                    cursor: 'pointer', transition: 'all 0.2s', border: '1.5px solid',
-                    background: departmentIds.includes(d.id) ? '#eff6ff' : 'white',
-                    borderColor: departmentIds.includes(d.id) ? '#3b82f6' : '#e2e8f0',
-                    color: departmentIds.includes(d.id) ? '#2563eb' : '#64748b'
-                  }}
+                  className={`mbr-chip${departmentIds.includes(d.id) ? ' on' : ''}`}
                 >
                   {d.name}
                 </button>
@@ -369,9 +461,9 @@ const EditVolunteerModal = ({ volunteer, departments, onSave, onClose }) => {
           </div>
         </div>
 
-        <div style={{ padding: '1.25rem 1.75rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem', background: '#f8fafc' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer' }}>Cancelar</button>
-          <button onClick={handleSave} disabled={saving} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: 'var(--primary)', fontWeight: '700', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+        <div className="mbr-modal-foot">
+          <button type="button" onClick={onClose} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+          <button type="button" onClick={handleSave} disabled={saving} className="mbr-btn mbr-btn-primary">
             {saving ? 'Processando...' : <><Check size={18} /> Salvar Alterações</>}
           </button>
         </div>
@@ -456,120 +548,96 @@ const Volunteers = () => {
   const activeDeptsCount = Array.from(new Set(volunteers.flatMap(v => v.departmentIds))).length;
 
   return (
-    <div className="animate-fade-in dashboard-main-wrapper" style={{ display: 'flex', flexDirection: 'column', padding: '1.5rem', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
+    <div className="mbr-page animate-fade-in">
+      <style>{MBR_STYLE + VOL_STYLE}</style>
       
       {/* ── Header ── */}
-      <div style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="mbr-head">
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Gestão de Voluntários</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Administre a equipe e departamentos da igreja</p>
+          <h2 className="mbr-title">Gestão de Voluntários</h2>
+          <p className="mbr-sub">Administre a equipe e departamentos da igreja</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-
-
-          <button
-            onClick={() => setIsAddModalOpen(true)}
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#3b82f6', color: 'white', border: 'none',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(59,130,246,0.3)', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform='translateY(-2px)'}
-            onMouseLeave={e => e.currentTarget.style.transform='translateY(0)'}
-          >
+        <div className="mbr-actions">
+          <button onClick={() => setIsAddModalOpen(true)} className="ts-btn-primary">
             <Plus size={18} /> Novo Voluntário
           </button>
         </div>
       </div>
 
       {/* ── Stats Cards ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
-        <div style={{
-          background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-          borderRadius: '24px', padding: '1.25rem 1.75rem', color: 'white',
-          display: 'flex', alignItems: 'center', gap: '1.5rem',
-          boxShadow: '0 10px 25px -5px rgba(59,130,246,0.3)'
-        }}>
-          <div style={{ background: 'rgba(255,255,255,0.2)', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={28} />
+      <div className="mbr-stats">
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon main">
+            <Users size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.9, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total de Voluntários</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800 }}>{volunteers.length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Total de Voluntários</p>
+            <h2 className="mbr-stat-val">{volunteers.length}</h2>
           </div>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#f0fdf4', color: '#16a34a', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Briefcase size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon">
+            <Briefcase size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Depts Ativos</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{activeDeptsCount}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Depts Ativos</p>
+            <h2 className="mbr-stat-val">{activeDeptsCount}</h2>
           </div>
         </div>
       </div>
 
       {/* ── Table Card ── */}
-      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '24px', minHeight: 0, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem', flexWrap: 'wrap' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155', margin: 0 }}>
-            Listagem de Voluntários <span style={{ background: '#eff6ff', color: '#3b82f6', borderRadius: '20px', padding: '2px 10px', fontSize: '0.8rem', marginLeft: '0.5rem' }}>{filteredVolunteers.length}</span>
+      <div className="card mbr-card">
+        <div className="mbr-card-head">
+          <h3 className="mbr-card-title">
+            Listagem de Voluntários <span className="mbr-count">{filteredVolunteers.length}</span>
           </h3>
-          <div style={{ position: 'relative', maxWidth: '300px', width: '100%' }}>
-            <Search size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+          <div className="mbr-search">
+            <Search size={16} />
             <input
               type="text"
               placeholder="Pesquisar por nome..."
               value={volunteerSearch}
               onChange={(e) => setVolunteerSearch(e.target.value)}
-              style={{
-                width: '100%', padding: '0.65rem 1rem 0.65rem 2.6rem',
-                borderRadius: '20px', border: '1.5px solid #e2e8f0',
-                fontSize: '0.9rem', outline: 'none', fontWeight: 500
-              }}
-              onFocus={e => e.target.style.borderColor = '#3b82f6'}
-              onBlur={e => e.target.style.borderColor = '#e2e8f0'}
             />
           </div>
         </div>
 
         {volunteers.length > 0 ? (
-          <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }} className="custom-scrollbar">
-            <table className="table">
+          <div className="mbr-scroll custom-scrollbar">
+            <table className="table mbr-table">
               <thead>
                 <tr>
-                  <th style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Nome</th>
-                  <th style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Contato</th>
-                  <th style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Departamentos</th>
-                  <th style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Cadastro</th>
-                  <th style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>Ações</th>
+                  <th>Nome</th>
+                  <th>Contato</th>
+                  <th>Departamentos</th>
+                  <th>Cadastro</th>
+                  <th style={{ textAlign: 'right' }}>Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredVolunteers.map((vol) => (
-                  <tr key={vol.id} style={{ transition: '0.2s' }}>
-                    <td style={{ fontWeight: 700, color: '#1e293b' }}>{vol.name}</td>
-                    <td style={{ color: '#64748b', fontSize: '0.85rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Phone size={14} opacity={0.6} /> {vol.contact || '---'}
+                  <tr key={vol.id}>
+                    <td className="mbr-name">{vol.name}</td>
+                    <td>
+                      <div className="mbr-cell">
+                        <Phone size={14} className="mbr-muted" /> {vol.contact || '---'}
                       </div>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                      <div className="mbr-tags">
                         {vol.departmentIds.map(id => {
                           const name = departments.find(d => d.id === id)?.name;
                           return name ? (
-                            <span key={id} style={{ background: '#f1f5f9', color: '#475569', padding: '2px 10px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 700, border: '1px solid #e2e8f0' }}>
+                            <span key={id} className="mbr-tag">
                               {name}
                             </span>
                           ) : null;
                         })}
                       </div>
                     </td>
-                    <td style={{ color: '#94a3b8', fontSize: '0.85rem' }}>{new Date(vol.createdAt).toLocaleDateString('pt-BR')}</td>
+                    <td className="mbr-muted" style={{ whiteSpace: 'nowrap' }}>{new Date(vol.createdAt).toLocaleDateString('pt-BR')}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '0.5rem' }}>
                         <button onClick={() => setEditingVolunteer(vol)} className="btn-icon" title="Editar">
@@ -586,9 +654,9 @@ const Volunteers = () => {
             </table>
           </div>
         ) : (
-          <div style={{ padding: '4rem', textAlign: 'center', background: '#f8fafc', borderRadius: '24px', border: '2px dashed #e2e8f0' }}>
-            <Users size={48} color="#cbd5e1" style={{ marginBottom: '1rem' }} />
-            <p style={{ color: '#94a3b8', fontWeight: 600 }}>Nenhum voluntário cadastrado no momento.</p>
+          <div className="mbr-empty">
+            <Users size={44} color="#525252" style={{ marginBottom: '0.75rem' }} />
+            <p style={{ margin: 0, fontWeight: 600 }}>Nenhum voluntário cadastrado no momento.</p>
           </div>
         )}
       </div>
@@ -610,16 +678,18 @@ const Volunteers = () => {
       )}
 
       {showDeleteModal && ReactDOM.createPortal(
-        <div className="modal-overlay" style={{ backdropFilter: 'blur(4px)', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 99999 }}>
-          <div className="card animate-scale-up" style={{ maxWidth: '400px', width: '95%', textAlign: 'center', padding: '2rem', borderRadius: '24px' }}>
-            <div style={{ width: '64px', height: '64px', background: '#fee2e2', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
-              <Trash2 size={32} color="#ef4444" />
+        <div className="mbr-overlay" style={{ zIndex: 99999 }}>
+          <div className="mbr-modal animate-scale-up" style={{ maxWidth: '400px' }}>
+            <div className="mbr-confirm">
+              <div className="mbr-confirm-icon">
+                <Trash2 size={28} />
+              </div>
+              <h3>Excluir Voluntário</h3>
+              <p>Deseja mesmo remover <strong>{volunteerToDelete?.name}</strong>? Esta ação é permanente.</p>
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.5rem' }}>Excluir Voluntário</h3>
-            <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '2rem' }}>Deseja mesmo remover <b>{volunteerToDelete?.name}</b>? Esta ação é permanente.</p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <button onClick={() => setShowDeleteModal(false)} style={{ padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: 700, color: '#64748b' }}>Cancelar</button>
-              <button onClick={confirmDelete} style={{ padding: '0.85rem', borderRadius: '12px', border: 'none', background: '#ef4444', color: 'white', fontWeight: 700 }}>Confirmar</button>
+            <div className="mbr-modal-foot">
+              <button type="button" onClick={() => setShowDeleteModal(false)} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+              <button type="button" onClick={confirmDelete} className="mbr-btn mbr-btn-danger">Confirmar</button>
             </div>
           </div>
         </div>,

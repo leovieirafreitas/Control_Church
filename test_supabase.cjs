@@ -1,13 +1,18 @@
 const fs = require('fs');
-const env = fs.readFileSync('.env', 'utf8').split('\n').reduce((acc, line) => {
+// Lê o .env (se existir); variáveis de ambiente do terminal têm prioridade. Nenhuma chave fica no código.
+const env = (fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '').split('\n').reduce((acc, line) => {
   const [key, ...val] = line.split('=');
   if (key && val) acc[key.trim()] = val.join('=').trim().replace(/['"]/g, '');
   return acc;
 }, {});
 
 const { createClient } = require('@supabase/supabase-js');
-const supabaseUrl = env.VITE_SUPABASE_URL;
-const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_KEY || process.env.VITE_SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
+if (!supabaseUrl || !supabaseKey) {
+  console.error('Faltam SUPABASE_URL e SUPABASE_KEY (ou VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env).');
+  process.exit(1);
+}
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 async function test() {

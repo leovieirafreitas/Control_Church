@@ -2,9 +2,20 @@ const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 const fs = require('fs');
 const path = require('path');
 
-const R2_ACCOUNT_ID = '5e382c4c49ee4753e159c7ff7e4f45b7';
-const R2_ACCESS_KEY_ID = 'ee26d9ed6e587bbcb60efe6eaad3d24c';
-const R2_SECRET_ACCESS_KEY = 'cc0c7f8c740723def74c0cddad274665ecab5f941ddd9d469b81d388f1603366';
+// As chaves do R2 NÃO ficam mais no código. Rode assim:
+//   R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... node upload_to_flashfill_r2.cjs
+function requireEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    console.error(`Falta a variável de ambiente ${name}. Exemplo: ${name}=... node upload_to_flashfill_r2.cjs`);
+    process.exit(1);
+  }
+  return value;
+}
+
+const R2_ACCOUNT_ID = requireEnv('R2_ACCOUNT_ID');
+const R2_ACCESS_KEY_ID = requireEnv('R2_ACCESS_KEY_ID');
+const R2_SECRET_ACCESS_KEY = requireEnv('R2_SECRET_ACCESS_KEY');
 const R2_BUCKET_NAME = 'flashfill';
 
 const r2Client = new S3Client({

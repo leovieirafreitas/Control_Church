@@ -1,11 +1,74 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactDOM from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Network, DollarSign, LogOut, Copy, Bell, ChevronDown, Check, Building2, MessageSquare, Settings, X, Clock, Mail, MapPin, Heart } from 'lucide-react';
+import { LayoutDashboard, Users, Network, DollarSign, LogOut, Copy, MessageCircle, ChevronDown, Check, Building2, MessageSquare, Settings, X, Clock, Mail, MapPin, Heart, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useChurch } from '../context/ChurchContext';
+import { useApp } from '../context/AppContext';
 import logoImg from '../assets/logo.png';
+import { PUBLIC_URL } from '../utils/publicUrl';
+
+// Identidade visual do site da igreja: o menu lateral é sempre escuro (classes em index.css)
+const SITE = {
+  surface: '#141414', surface2: '#1c1c1c', surface3: '#262626',
+  line: '#262626', border: '#2e2e2e',
+  text: '#ffffff', soft: '#d4d4d4', muted: '#a3a3a3',
+};
+const sectionLabel = { fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: SITE.muted, marginBottom: '0.6rem' };
+const sectionBox = { background: SITE.surface2, borderRadius: '14px', border: `1px solid ${SITE.border}` };
+const iconBox = (size) => ({
+  width: `${size}px`, height: `${size}px`, borderRadius: '10px', flexShrink: 0,
+  background: SITE.surface3, display: 'flex', alignItems: 'center', justifyContent: 'center',
+});
+
+// ── Dados da igreja (CNPJ e PIX) ───────────────────────────────────────────
+// Só aparece com as configurações da igreja carregadas, para os campos nunca começarem vazios.
+const ChurchDataSection = ({ settings, onSave }) => {
+  const [church, setChurch] = useState({ cnpj: settings.cnpj || '', pix_key: settings.pix_key || '' });
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const save = async () => {
+    setSaving(true);
+    setMsg(null);
+    const { error } = await onSave({ cnpj: church.cnpj.trim(), pix_key: church.pix_key.trim() });
+    setSaving(false);
+    setMsg(error ? { ok: false, text: 'Não foi possível salvar. Tente de novo.' } : { ok: true, text: 'Dados da igreja salvos.' });
+  };
+  return (
+    <section>
+      <div style={sectionLabel}>
+        Dados da igreja
+      </div>
+      <div style={{ ...sectionBox, padding: '0.85rem 1rem', display: 'grid', gap: '0.65rem' }}>
+        <label style={{ display: 'grid', gap: '0.3rem' }}>
+          <span style={{ fontSize: '0.72rem', color: SITE.soft, fontWeight: 600 }}>CNPJ</span>
+          <input className="sb-field" value={church.cnpj} onChange={e => setChurch(c => ({ ...c, cnpj: e.target.value }))} placeholder="00.000.000/0000-00" inputMode="numeric" />
+        </label>
+        <label style={{ display: 'grid', gap: '0.3rem' }}>
+          <span style={{ fontSize: '0.72rem', color: SITE.soft, fontWeight: 600 }}>Chave PIX (dízimos)</span>
+          <input className="sb-field" value={church.pix_key} onChange={e => setChurch(c => ({ ...c, pix_key: e.target.value }))} placeholder="Chave para dízimos" />
+        </label>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+          <span style={{ fontSize: '0.72rem', color: msg ? (msg.ok ? '#4ade80' : '#f87171') : SITE.muted }}>
+            {msg ? msg.text : 'O CNPJ ajuda a conferir os comprovantes de dízimo.'}
+          </span>
+          <button
+            className="ts-btn-primary"
+            onClick={save}
+            disabled={saving}
+            style={{ flexShrink: 0 }}
+          >
+            {saving ? 'Salvando…' : 'Salvar'}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+};
 
 // ── Modal de Configurações ─────────────────────────────────────────────────
+// Vai direto para o <body> (portal): no celular o menu fica dentro de uma caixa deslizante,
+// e sem isso o modal ficaria preso na largura do menu.
 const SettingsModal = ({ onClose, user, activeChurch }) => {
   const [now, setNow] = useState(new Date());
 
@@ -14,26 +77,21 @@ const SettingsModal = ({ onClose, user, activeChurch }) => {
     return () => clearInterval(t);
   }, []);
 
-  const fmtTime = (date, tz) =>
-    date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });
   const fmtDate = (date, tz) =>
     date.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: tz });
 
-  const localTime   = fmtTime(now, Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const manausTime  = fmtTime(now, 'America/Manaus');
-  const localDate   = fmtDate(now, Intl.DateTimeFormat().resolvedOptions().timeZone);
   const manausDate  = fmtDate(now, 'America/Manaus');
-  const localTzName = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const unitName    = activeChurch?.name?.replace('Chama Church - ', '') ?? '—';
+  const { churchSettings, updateChurchSettings } = useApp();
 
-  return (
+  return ReactDOM.createPortal(
     <>
       {/* Overlay */}
       <div
         onClick={onClose}
         style={{
           position: 'fixed', inset: 0,
-          background: 'rgba(0,0,0,0.35)',
+          background: 'rgba(0,0,0,0.6)',
           backdropFilter: 'blur(4px)',
           zIndex: 9998,
           animation: 'fadeIn 0.18s ease',
@@ -41,124 +99,97 @@ const SettingsModal = ({ onClose, user, activeChurch }) => {
       />
 
       {/* Panel */}
-      <div style={{
+      <div className="sb-modal" style={{
         position: 'fixed', top: '50%', left: '50%',
         transform: 'translate(-50%, -50%)',
         width: 'min(440px, 94vw)',
-        background: 'var(--card-bg, #fff)',
-        borderRadius: '20px',
-        boxShadow: '0 24px 60px rgba(0,0,0,0.18)',
-        border: '1px solid var(--border-color)',
+        maxHeight: '92vh',
+        overflowY: 'auto',
+        borderRadius: '16px',
+        boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
         zIndex: 9999,
-        overflow: 'hidden',
         animation: 'slideUp 0.22s cubic-bezier(.16,1,.3,1)',
       }}>
         {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid var(--border-color)',
-          background: 'linear-gradient(135deg, var(--primary-light) 0%, #f0f4ff 100%)',
+          padding: '1.15rem 1.5rem',
+          borderBottom: `1px solid ${SITE.line}`,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '10px',
-              background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <Settings size={18} color="white" />
+            <div style={iconBox(36)}>
+              <Settings size={18} color="#ffffff" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-dark)' }}>Configurações</div>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Perfil e horários do sistema</div>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: SITE.text }}>Configurações</div>
+              <div style={{ fontSize: '0.75rem', color: SITE.muted }}>Perfil e horários do sistema</div>
             </div>
           </div>
-          <button onClick={onClose} style={{
-            border: 'none', background: 'transparent', cursor: 'pointer',
-            padding: '0.25rem', borderRadius: '8px', color: 'var(--text-muted)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'background 0.15s',
-          }}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,0,0,0.06)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-          >
+          <button className="sb-modal-close" onClick={onClose} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>
 
-        <div style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
 
           {/* ── Perfil da Unidade ── */}
           <section>
-            <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.6rem' }}>
+            <div style={sectionLabel}>
               Perfil
             </div>
-            <div style={{
-              background: 'var(--bg-color, #f8fafc)',
-              borderRadius: '14px',
-              border: '1px solid var(--border-color)',
-              overflow: 'hidden',
-            }}>
+            <div style={{ ...sectionBox, overflow: 'hidden' }}>
               {/* Unidade */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.85rem 1rem', borderBottom: '1px solid var(--border-color)' }}>
-                <div style={{
-                  width: '34px', height: '34px', borderRadius: '9px', flexShrink: 0,
-                  background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Building2 size={16} color="white" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.85rem 1rem', borderBottom: `1px solid ${SITE.border}` }}>
+                <div style={iconBox(34)}>
+                  <Building2 size={16} color="#ffffff" />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Unidade ativa</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-dark)' }}>{unitName}</div>
+                  <div style={{ fontSize: '0.72rem', color: SITE.muted }}>Unidade ativa</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: SITE.text }}>{unitName}</div>
                 </div>
               </div>
               {/* E-mail */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.85rem 1rem' }}>
-                <div style={{
-                  width: '34px', height: '34px', borderRadius: '9px', flexShrink: 0,
-                  background: 'rgba(100,116,139,0.1)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Mail size={16} color="var(--text-muted)" />
+                <div style={iconBox(34)}>
+                  <Mail size={16} color={SITE.muted} />
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>E-mail logado</div>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-dark)', wordBreak: 'break-all' }}>{user?.email ?? '—'}</div>
+                  <div style={{ fontSize: '0.72rem', color: SITE.muted }}>E-mail logado</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: SITE.text, wordBreak: 'break-all' }}>{user?.email ?? '—'}</div>
                 </div>
               </div>
             </div>
           </section>
 
+          {/* ── Dados da Igreja (usados nos comprovantes de dízimo) ── */}
+          {churchSettings?.id
+            ? <ChurchDataSection key={churchSettings.id} settings={churchSettings} onSave={updateChurchSettings} />
+            : null}
+
           {/* ── Horários ── */}
           <section>
-            <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.6rem' }}>
+            <div style={sectionLabel}>
               Horários do sistema
             </div>
-            <div style={{
-              background: 'var(--bg-color, #f8fafc)',
-              borderRadius: '14px',
-              border: '1px solid var(--border-color)',
-              overflow: 'hidden',
-            }}>
+            <div style={{ ...sectionBox, overflow: 'hidden' }}>
               {/* Horário Manaus */}
               <div style={{ padding: '0.85rem 1rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <MapPin size={15} color="var(--primary)" />
+                    <MapPin size={15} color="#ffffff" />
                     <div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontSize: '0.72rem', color: SITE.muted }}>
                         Manaus (UTC−4) &nbsp;
                         <span style={{
-                          fontSize: '0.62rem', fontWeight: 700, background: 'var(--primary-light)',
-                          color: 'var(--primary-dark)', padding: '0.1rem 0.4rem', borderRadius: '6px',
+                          fontSize: '0.62rem', fontWeight: 700, background: SITE.surface3,
+                          color: SITE.soft, padding: '0.1rem 0.45rem', borderRadius: '6px',
                         }}>Sistema</span>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem', textTransform: 'capitalize' }}>{manausDate}</div>
+                      <div style={{ fontSize: '0.75rem', color: SITE.soft, marginTop: '0.1rem', textTransform: 'capitalize' }}>{manausDate}</div>
                     </div>
                   </div>
                 </div>
-                <div style={{ marginTop: 0.4, fontSize: '0.68rem', color: 'var(--text-muted)', paddingLeft: '1.5rem', marginTop: '0.4rem' }}>
+                <div style={{ fontSize: '0.7rem', color: SITE.muted, paddingLeft: '1.5rem', marginTop: '0.4rem' }}>
                   Fuso usado para automações de envio de mensagens
                 </div>
               </div>
@@ -177,7 +208,8 @@ const SettingsModal = ({ onClose, user, activeChurch }) => {
           from { opacity: 0; } to { opacity: 1; }
         }
       `}</style>
-    </>
+    </>,
+    document.body
   );
 };
 
@@ -212,7 +244,7 @@ const Sidebar = () => {
         .replace(/\s+/g, '-');
     }
     const churchQuery = slug ? `?church=${slug}` : '';
-    const baseUrl = window.location.origin;
+    const baseUrl = PUBLIC_URL;
     const registerUrl = `${baseUrl}/register${churchQuery}`;
     navigator.clipboard.writeText(registerUrl);
     setCopied(true);
@@ -222,13 +254,13 @@ const Sidebar = () => {
   const [openSubmenus, setOpenSubmenus] = useState(() => {
     const initial = [];
     const path = window.location.pathname;
-    if (path.startsWith('/notifications')) initial.push('notificacoes');
+    if (path.startsWith('/notifications') || path.startsWith('/whatsapp')) initial.push('notificacoes');
     if (['/volunteers', '/members', '/visitors', '/coordenadores'].some(p => path.startsWith(p))) initial.push('membresia');
     return initial;
   });
 
   useEffect(() => {
-    if (location.pathname.startsWith('/notifications')) {
+    if (location.pathname.startsWith('/notifications') || location.pathname.startsWith('/whatsapp')) {
       setOpenSubmenus(prev => prev.includes('notificacoes') ? prev : [...prev, 'notificacoes']);
     }
     if (['/volunteers', '/members', '/visitors', '/coordenadores'].some(p => location.pathname.startsWith(p))) {
@@ -259,84 +291,60 @@ const Sidebar = () => {
     { name: 'Contribuições', icon: <DollarSign size={20} />, path: '/tithes', mobileHidden: true },
     { 
       id: 'notificacoes',
-      name: 'Notificações', 
-      icon: <Bell size={20} />, 
+      name: 'WhatsApp',
+      icon: <MessageCircle size={20} />,
       mobileHidden: true,
       children: [
-        { name: 'Voluntários', path: '/notifications' },
+        { name: 'Configurações', path: '/whatsapp' },
         { name: 'Visitantes', path: '/notifications/visitantes' },
+        { name: 'Voluntários', path: '/notifications' },
       ]
     },
     { name: 'Feedback', icon: <MessageSquare size={20} />, path: '/feedback', mobileHidden: true },
     { name: 'Social', icon: <Heart size={20} />, path: '/social' },
+    { name: 'Administradores', icon: <ShieldCheck size={20} />, path: '/administradores' },
   ];
 
   // Abreviação do nome da igreja para exibição compacta
   const shortName = activeChurch?.name?.replace('Chama Church - ', '') ?? '—';
 
   return (
-    <aside className="sidebar">
-      {/* Logo */}
+    <aside className="sidebar site-sidebar">
+      {/* Logo (em branco, como no site) */}
       <div className="flex items-center gap-2 mb-6" style={{ padding: '0.5rem' }}>
-        <img src={logoImg} alt="ChamaChurch Logo" style={{ maxWidth: '100%', height: '28px', objectFit: 'contain', marginLeft: '-0.5rem' }} />
+        <img src={logoImg} alt="ChamaChurch Logo" className="sb-logo" style={{ maxWidth: '100%', height: '28px', objectFit: 'contain', marginLeft: '-0.5rem' }} />
       </div>
 
       {/* ── Church Selector ────────────────────────────── */}
       <div ref={dropdownRef} style={{ marginBottom: '1.5rem', position: 'relative' }}>
         <button
+          className={`sb-church${churchDropdownOpen ? ' open' : ''}`}
           onClick={() => setChurchDropdownOpen(prev => !prev)}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            padding: '0.6rem 0.75rem',
-            borderRadius: '12px',
-            border: '1px solid var(--border-color)',
-            background: churchDropdownOpen ? 'var(--primary-light)' : 'var(--sidebar-bg, #fff)',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-          }}
-          onMouseEnter={e => { if (!churchDropdownOpen) e.currentTarget.style.borderColor = 'var(--primary)'; }}
-          onMouseLeave={e => { if (!churchDropdownOpen) e.currentTarget.style.borderColor = 'var(--border-color)'; }}
         >
-          <div style={{
-            width: '32px', height: '32px', borderRadius: '8px',
-            background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            flexShrink: 0,
-          }}>
-            <Building2 size={16} color="white" />
+          <div className="sb-icon-box">
+            <Building2 size={16} color="#ffffff" />
           </div>
 
           <div style={{ flex: 1, textAlign: 'left', overflow: 'hidden' }}>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {shortName}
             </div>
-            <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '0.7rem', color: SITE.muted }}>
               Igreja ativa
             </div>
           </div>
 
           <ChevronDown
             size={16}
-            color="var(--text-muted)"
+            color={SITE.muted}
             style={{ flexShrink: 0, transition: 'transform 0.2s ease', transform: churchDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
           />
         </button>
 
         {churchDropdownOpen && (
-          <div style={{
-            position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0,
-            background: 'var(--card-bg, #fff)', border: '1px solid var(--border-color)',
-            borderRadius: '12px', boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-            zIndex: 1000, overflow: 'hidden', animation: 'fadeInDown 0.15s ease',
-          }}>
-            <div style={{ padding: '0.6rem 0.75rem', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-color)' }}>
-              <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Selecionar unidade
-              </div>
+          <div className="sb-menu">
+            <div className="sb-menu-head">
+              Selecionar unidade
             </div>
 
             {churches.map(church => {
@@ -345,29 +353,22 @@ const Sidebar = () => {
               return (
                 <button
                   key={church.id}
+                  className={`sb-menu-opt${isSelected ? ' selected' : ''}`}
                   onClick={() => { switchChurch(church); setChurchDropdownOpen(false); }}
-                  style={{
-                    width: '100%', display: 'flex', alignItems: 'center', gap: '0.6rem',
-                    padding: '0.65rem 0.75rem', border: 'none',
-                    background: isSelected ? 'var(--primary-light)' : 'transparent',
-                    cursor: 'pointer', transition: 'background 0.15s ease', textAlign: 'left',
-                  }}
-                  onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = 'var(--bg-color)'; }}
-                  onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}
                 >
                   <div style={{
                     width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0,
-                    background: isSelected ? 'var(--primary)' : 'var(--border-color)',
+                    background: isSelected ? '#ffffff' : '#3f3f3f',
                   }} />
                   <div style={{ flex: 1, overflow: 'hidden' }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--primary-dark)' : 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#ffffff' : SITE.soft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {name}
                     </div>
-                    <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                    <div style={{ fontSize: '0.7rem', color: SITE.muted }}>
                       {church.city} - {church.network_name}
                     </div>
                   </div>
-                  {isSelected && <Check size={15} color="var(--primary)" />}
+                  {isSelected && <Check size={15} color="#ffffff" />}
                 </button>
               );
             })}
@@ -376,50 +377,32 @@ const Sidebar = () => {
       </div>
 
       {/* ── Nav ────────────────────────────────────────── */}
-      <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1 }}>
+      <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: 1 }}>
         {menuItems.map((item) => {
           if (item.children) {
             const isOpen = openSubmenus.includes(item.id);
+            const hasActive = item.children.some(child => location.pathname === child.path);
             return (
               <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
                 <button
+                  className={`sb-group${hasActive ? ' has-active' : ''}`}
                   onClick={() => toggleSubmenu(item.id)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '1rem',
-                    padding: '0.75rem 1rem', borderRadius: '12px', border: 'none',
-                    background: 'transparent', color: 'var(--text-muted)',
-                    fontFamily: 'inherit',
-                    fontSize: '1rem',
-                    fontWeight: '500', cursor: 'pointer',
-                    transition: 'var(--transition)', width: '100%', textAlign: 'left'
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-color)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
                   {item.icon}
                   {item.name}
                   <div style={{ flex: 1 }} />
                   <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'rotate(0)' }} />
                 </button>
-                
+
                 {isOpen && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', paddingLeft: '1.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', paddingLeft: '1.6rem' }}>
                     {item.children.map(child => (
                       <NavLink
                         key={child.path}
                         to={child.path}
                         end
-                        style={({ isActive }) => ({
-                          display: 'flex', alignItems: 'center', gap: '0.75rem',
-                          padding: '0.6rem 1rem', borderRadius: '12px',
-                          textDecoration: 'none', fontSize: '0.85rem',
-                          color: isActive ? 'var(--primary-dark)' : 'var(--text-muted)',
-                          backgroundColor: isActive ? 'var(--primary-light)' : 'transparent',
-                          fontWeight: isActive ? '700' : '500',
-                          transition: 'var(--transition)'
-                        })}
+                        className={({ isActive }) => `sb-sublink${isActive ? ' active' : ''}`}
                       >
-                        <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor', opacity: 0.5 }} />
                         {child.name}
                       </NavLink>
                     ))}
@@ -434,15 +417,8 @@ const Sidebar = () => {
               key={item.path}
               to={item.path}
               end={item.path === '/'}
-              className={item.mobileHidden ? 'hide-mobile' : ''}
-              style={({ isActive }) => ({
-                display: (item.mobileHidden && window.innerWidth < 768) ? 'none' : 'flex',
-                alignItems: 'center', gap: '1rem', padding: '0.75rem 1rem',
-                borderRadius: '12px', textDecoration: 'none',
-                color: isActive ? 'var(--primary-dark)' : 'var(--text-muted)',
-                backgroundColor: isActive ? 'var(--primary-light)' : 'transparent',
-                fontWeight: isActive ? '600' : '500', transition: 'var(--transition)'
-              })}
+              className={({ isActive }) => `sb-link${isActive ? ' active' : ''}${item.mobileHidden ? ' hide-mobile' : ''}`}
+              style={{ display: (item.mobileHidden && window.innerWidth < 768) ? 'none' : 'flex' }}
             >
               {item.icon}
               {item.name}
@@ -454,54 +430,25 @@ const Sidebar = () => {
       {/* ── Link de Cadastro Público ───────────────────── */}
       <div style={{ marginTop: 'auto', paddingTop: '1rem' }}>
         <button
+          className={`sb-copy${copied ? ' done' : ''}`}
           onClick={handleCopyLink}
           title="Copiar link público para cadastro de voluntários"
-          style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            width: '100%', padding: '0.75rem 1rem', borderRadius: '12px',
-            border: '1px dashed var(--primary)', background: copied ? 'var(--primary-light)' : 'transparent',
-            color: 'var(--primary-dark)', cursor: 'pointer',
-            fontSize: '0.875rem', fontWeight: 500,
-            transition: 'var(--transition)'
-          }}
         >
-          <Copy size={18} />
+          {copied ? <Check size={18} /> : <Copy size={18} />}
           {copied ? 'Link Copiado!' : 'Copiar Link Cadastro'}
         </button>
       </div>
 
       {/* ── Configurações + Logout ────────────────────── */}
-      <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem', marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+      <div style={{ borderTop: `1px solid ${SITE.line}`, paddingTop: '1rem', marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
         {/* Botão Configurações */}
-        <button
-          onClick={() => setSettingsOpen(true)}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            width: '100%', padding: '0.75rem 1rem', borderRadius: '12px',
-            border: 'none', background: 'transparent', color: 'var(--text-muted)',
-            fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer',
-            transition: 'var(--transition)', textAlign: 'left',
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-color)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-        >
+        <button className="sb-foot" onClick={() => setSettingsOpen(true)}>
           <Settings size={18} />
           Configurações
         </button>
 
         {/* Botão Sair */}
-        <button
-          onClick={signOut}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            width: '100%', padding: '0.75rem 1rem', borderRadius: '12px',
-            border: 'none', background: 'transparent', color: '#ef4444',
-            fontSize: '0.875rem', fontWeight: '500', cursor: 'pointer',
-            transition: 'var(--transition)'
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = '#fee2e2'}
-          onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-        >
+        <button className="sb-foot danger" onClick={signOut}>
           <LogOut size={18} />
           Sair
         </button>

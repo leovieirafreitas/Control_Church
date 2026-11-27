@@ -9,6 +9,7 @@ import autoTable from 'jspdf-autotable';
 import logoUrl from '../assets/logo.png';
 import { createPortal } from 'react-dom';
 import { AlertCircle, X as CloseIcon } from 'lucide-react';
+import { callWhatsApp } from '../utils/whatsapp';
 
 const Tithes = () => {
   const { volunteers, tithes, churchSettings, departments, registerTithe, deleteTithe, templates } = useApp();
@@ -235,25 +236,18 @@ const Tithes = () => {
 
     try {
       const instance = churchSettings?.evolution_instance || 'Control_Church';
-      const apiKey = churchSettings?.evolution_apikey || import.meta.env.VITE_EVOLUTION_API_KEY;
 
-      const response = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/message/sendText/${instance}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': apiKey
-        },
-        body: JSON.stringify({
-          number: phoneNumber,
-          text: message
-        })
+      // Envio pelo servidor (função 'whatsapp'): a chave da Evolution não fica no navegador
+      const response = await callWhatsApp('send_text', {
+        instance,
+        number: phoneNumber,
+        text: message
       });
 
       if (response.ok) {
         showToast('Comprovante enviado via WhatsApp!', 'success');
       } else {
-        const errData = await response.json();
-        console.error('Erro na API Evolution:', errData);
+        console.error('Erro na API Evolution:', response.status, response.data);
         showToast('Erro ao enviar WhatsApp. Verifique a conexão.', 'error');
       }
     } catch (error) {
@@ -279,85 +273,65 @@ const Tithes = () => {
 
 
   return (
-    <div className="animate-fade-in flex-container" style={{ padding: '1.5rem 2rem', height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div className="animate-fade-in flex-container tt-page" style={{ padding: '1.5rem 2rem', height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <style>{ttStyles}</style>
 
       {/* ── Header ── */}
       <div style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Contribuições</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Registro e controle de contribuidores</p>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-dark)', margin: 0 }}>Contribuições</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>Registro e controle de contribuidores</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', width: '280px' }}>
-            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+        <div className="tt-actions">
+          <div className="tt-search">
+            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none', zIndex: 1 }} />
             <input
               type="text"
+              className="form-input"
               placeholder="Pesquisar contribuidor..."
               value={searchVolunteer}
               onChange={e => setSearchVolunteer(e.target.value)}
-              style={{
-                width: '100%', padding: '0.6rem 1rem 0.6rem 2.5rem',
-                borderRadius: '20px', border: '1.5px solid #e2e8f0',
-                fontSize: '0.85rem', outline: 'none', fontWeight: 500,
-                boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-              }}
+              style={{ height: '42px', padding: '0 1rem 0 2.5rem', fontSize: '0.85rem', fontWeight: 500 }}
             />
           </div>
 
           <button
+            type="button"
             onClick={exportPDF}
             disabled={filteredTithes.length === 0}
-            style={{
-              borderRadius: '20px', height: '42px', padding: '0 1.25rem',
-              display: 'flex', gap: '0.5rem', alignItems: 'center',
-              background: '#3b82f6', color: 'white', border: 'none',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(59,130,246,0.3)', transition: 'all 0.2s',
-              opacity: filteredTithes.length === 0 ? 0.6 : 1
-            }}
-            onMouseEnter={e => !e.currentTarget.disabled && (e.currentTarget.style.transform='translateY(-2px)')}
-            onMouseLeave={e => !e.currentTarget.disabled && (e.currentTarget.style.transform='translateY(0)')}
+            className="ts-btn-primary"
+            style={{ height: '42px', padding: '0 1.1rem' }}
           >
             <Download size={18} /> Exportar PDF
           </button>
 
           <button
+            type="button"
             onClick={() => setShowScanner(true)}
-            style={{
-              borderRadius: '20px', height: '42px', padding: '0 1.25rem',
-              display: 'flex', gap: '0.5rem', alignItems: 'center',
-              background: 'white', color: '#64748b', border: '1.5px solid #e2e8f0',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.05)', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.borderColor='#3b82f6'}
-            onMouseLeave={e => e.currentTarget.style.borderColor='#e2e8f0'}
+            className="ts-btn-secondary"
+            style={{ height: '42px', padding: '0 1.1rem' }}
           >
             <ScanLine size={18} /> Analisar PDF
           </button>
 
-          <div style={{
-            background: 'white', padding: '0.5rem 1.25rem', borderRadius: '18px',
-            border: '1.5px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '140px'
-          }}>
-            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '2px' }}>Total Filtrado</span>
-            <span style={{ fontWeight: 900, color: '#2563eb', fontSize: '1.25rem', letterSpacing: '-0.02em' }}>{formatCurrency(totalAmount)}</span>
+          <div className="tt-total">
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '2px' }}>Total Filtrado</span>
+            <span style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.25rem', letterSpacing: '-0.02em' }}>{formatCurrency(totalAmount)}</span>
           </div>
         </div>
       </div>
 
       {/* ── Body: form + table ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '420px 1fr', gap: '1.25rem', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+      <div className="tt-grid">
 
         {/* ── Formulário compacto ── */}
-        <div className="card" style={{ padding: '1.5rem', alignSelf: 'start', borderRadius: '24px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05)' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1.25rem', color: '#334155' }}>Registrar Contribuição</h3>
+        <div className="card" style={{ padding: '1.5rem', alignSelf: 'start', borderRadius: '16px' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1.25rem', color: 'var(--text-dark)' }}>Registrar Contribuição</h3>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>Voluntário</label>
+              <label className="tt-label">Voluntário</label>
               <VolunteerSearch
                 volunteers={volunteers}
                 value={formData.volunteerId}
@@ -367,7 +341,7 @@ const Tithes = () => {
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>Valor (R$)</label>
+              <label className="tt-label">Valor (R$)</label>
               <input
                 ref={amountRef}
                 type="number"
@@ -384,18 +358,14 @@ const Tithes = () => {
                     }
                   }
                 }}
-                style={{
-                  width: '100%', padding: '0.65rem 1rem',
-                  borderRadius: '15px', border: '1.5px solid #e2e8f0',
-                  fontSize: '0.9rem', outline: 'none', fontWeight: 500,
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-                }}
+                className="form-input"
+                style={{ padding: '0.65rem 1rem', fontSize: '0.9rem', fontWeight: 500 }}
                 required
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>Data</label>
+              <label className="tt-label">Data</label>
               <DatePicker
                 value={formData.date}
                 onChange={(date) => setFormData(prev => ({ ...prev, date }))}
@@ -405,14 +375,8 @@ const Tithes = () => {
             <button
               type="submit"
               disabled={!formData.volunteerId || !formData.amount || !formData.date}
-              style={{
-                width: '100%', marginTop: '0.5rem', height: '44px',
-                borderRadius: '15px', background: '#3b82f6', color: 'white',
-                border: 'none', fontWeight: 700, fontSize: '0.9rem',
-                cursor: 'pointer', transition: 'all 0.2s',
-                boxShadow: '0 4px 10px rgba(59,130,246,0.2)',
-                opacity: (!formData.volunteerId || !formData.amount || !formData.date) ? 0.6 : 1
-              }}
+              className="ts-btn-primary"
+              style={{ width: '100%', marginTop: '0.5rem', height: '44px', fontSize: '0.9rem' }}
             >
               Confirmar
             </button>
@@ -420,251 +384,134 @@ const Tithes = () => {
         </div>
 
         {/* ── Histórico e Pendentes ── */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', padding: '1.5rem', borderRadius: '24px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid #e2e8f0', marginBottom: '1.5rem' }}>
-
-              <div style={{ display: 'flex', gap: '2rem' }}>
-                <button
-                  onClick={() => setActiveTab('history')}
-                  style={{ padding: '0.75rem 0', background: 'none', border: 'none', borderBottom: activeTab === 'history' ? '3px solid #3b82f6' : '3px solid transparent', color: activeTab === 'history' ? '#1e293b' : '#94a3b8', fontWeight: 700, cursor: 'pointer', fontSize: '0.95rem', transition: 'all 0.2s', marginBottom: '-2px' }}
-                >
-                  Histórico
-                </button>
-                <button
-                  onClick={() => setActiveTab('pending')}
-                  style={{ padding: '0.75rem 0', background: 'none', border: 'none', borderBottom: activeTab === 'pending' ? '3px solid #3b82f6' : '3px solid transparent', color: activeTab === 'pending' ? '#1e293b' : '#94a3b8', fontWeight: 700, cursor: 'pointer', fontSize: '0.95rem', transition: 'all 0.2s', marginBottom: '-2px' }}
-                >
-                  Pendentes ({pendingVolunteers.length})
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }} ref={dropdownRef}>
-                <button
-                  className="btn btn-outline"
-                  style={{ padding: '0.35rem 0.75rem', height: 'auto', fontSize: '0.875rem', fontWeight: 600 }}
-                  onClick={() => {
-                    const now = new Date();
-                    setFilterMonth((now.getMonth() + 1).toString());
-                    setFilterYear(now.getFullYear().toString());
-                    setFilterDepartment('all');
-                  }}
-                >
-                  Hoje
-                </button>
-
-                {/* ── Department dropdown ── */}
-                <div style={{ position: 'relative' }}>
-                  <button
-                    onClick={() => setDropdownOpen(dropdownOpen === 'dept' ? null : 'dept')}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.5rem',
-                      padding: '0.45rem 0.9rem',
-                      background: dropdownOpen === 'dept' ? 'var(--primary-light)' : 'var(--surface)',
-                      border: `1.5px solid ${dropdownOpen === 'dept' ? 'var(--primary)' : 'var(--border-color)'}`,
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      fontWeight: 600,
-                      color: dropdownOpen === 'dept' ? 'var(--primary-dark)' : 'var(--text-dark)',
-                      minWidth: '160px',
-                      boxShadow: dropdownOpen === 'dept' ? '0 0 0 3px var(--primary-light)' : 'var(--shadow-sm)',
-                      transition: 'all 0.2s cubic-bezier(0.4,0,0.2,1)',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {filterDepartment === 'all' 
-                        ? 'Todos Departamentos' 
-                        : departments?.find(d => d.id === filterDepartment)?.name || 'Todos Departamentos'}
-                    </span>
-                    <ChevronDown
-                      size={16}
-                      style={{
-                        color: dropdownOpen === 'dept' ? 'var(--primary)' : 'var(--text-muted)',
-                        transition: 'transform 0.25s ease',
-                        transform: dropdownOpen === 'dept' ? 'rotate(180deg)' : 'rotate(0deg)',
-                      }}
-                    />
-                  </button>
-
-                  {dropdownOpen === 'dept' && (
-                    <div style={{
-                      position: 'absolute', top: '100%', right: 0, marginTop: '6px',
-                      background: 'var(--surface)', border: '1px solid var(--border-color)',
-                      borderRadius: '10px', boxShadow: 'var(--shadow-lg)',
-                      zIndex: 50, minWidth: '220px', padding: '0.5rem',
-                      maxHeight: '300px', overflowY: 'auto',
-                      animation: 'fadeIn 0.15s ease-out'
-                    }}>
-                      <button
-                        onClick={() => { setFilterDepartment('all'); setDropdownOpen(null); }}
-                        style={{
-                          width: '100%', padding: '0.5rem 0.75rem', textAlign: 'left',
-                          background: filterDepartment === 'all' ? 'var(--bg-color)' : 'transparent',
-                          border: 'none', borderRadius: '6px', cursor: 'pointer',
-                          fontSize: '0.875rem', fontWeight: filterDepartment === 'all' ? 600 : 400,
-                          color: filterDepartment === 'all' ? 'var(--primary-dark)' : 'var(--text-dark)'
-                        }}
-                      >
-                        Todos Departamentos
-                      </button>
-                      {departments?.map(dept => (
-                        <button
-                          key={dept.id}
-                          onClick={() => { setFilterDepartment(dept.id); setDropdownOpen(null); }}
-                          style={{
-                            width: '100%', padding: '0.5rem 0.75rem', textAlign: 'left',
-                            background: filterDepartment === dept.id ? 'var(--bg-color)' : 'transparent',
-                            border: 'none', borderRadius: '6px', cursor: 'pointer',
-                            fontSize: '0.875rem', fontWeight: filterDepartment === dept.id ? 600 : 400,
-                            color: filterDepartment === dept.id ? 'var(--primary-dark)' : 'var(--text-dark)'
-                          }}
-                        >
-                          {dept.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Month dropdown ── */}
-                <div style={{ position: 'relative' }}>
-                  <button
-                    onClick={() => setDropdownOpen(dropdownOpen === 'month' ? null : 'month')}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.5rem',
-                      padding: '0.45rem 0.9rem',
-                      background: dropdownOpen === 'month' ? 'var(--primary-light)' : 'var(--surface)',
-                      border: `1.5px solid ${dropdownOpen === 'month' ? 'var(--primary)' : 'var(--border-color)'}`,
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      fontWeight: 600,
-                      color: dropdownOpen === 'month' ? 'var(--primary-dark)' : 'var(--text-dark)',
-                      minWidth: '140px',
-                      boxShadow: dropdownOpen === 'month' ? '0 0 0 3px var(--primary-light)' : 'var(--shadow-sm)',
-                      transition: 'all 0.2s cubic-bezier(0.4,0,0.2,1)',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>{months.find(m => m.value === filterMonth)?.label}</span>
-                    <ChevronDown
-                      size={16}
-                      style={{
-                        color: dropdownOpen === 'month' ? 'var(--primary)' : 'var(--text-muted)',
-                        transition: 'transform 0.25s ease',
-                        transform: dropdownOpen === 'month' ? 'rotate(180deg)' : 'rotate(0deg)',
-                        flexShrink: 0,
-                      }}
-                    />
-                  </button>
-                  {dropdownOpen === 'month' && (
-                    <div style={{
-                      position: 'absolute', top: 'calc(100% + 6px)', left: 0,
-                      minWidth: '100%', zIndex: 200,
-                      background: 'var(--surface)',
-                      border: '1.5px solid var(--primary)',
-                      borderRadius: '12px',
-                      boxShadow: '0 8px 24px rgba(59,130,246,0.15)',
-                      padding: '0.35rem',
-                      maxHeight: '220px', overflowY: 'auto',
-                      animation: 'fadeIn 0.15s ease-out',
-                    }}>
-                      {months.map(m => (
-                        <div
-                          key={m.value}
-                          onClick={() => { setFilterMonth(m.value); setDropdownOpen(null); }}
-                          style={{
-                            padding: '0.5rem 0.75rem',
-                            cursor: 'pointer',
-                            borderRadius: '8px',
-                            fontSize: '0.875rem',
-                            fontWeight: filterMonth === m.value ? 600 : 400,
-                            background: filterMonth === m.value ? 'var(--primary-light)' : 'transparent',
-                            color: filterMonth === m.value ? 'var(--primary-dark)' : 'var(--text-dark)',
-                            transition: 'background 0.15s',
-                          }}
-                          onMouseOver={e => { if (filterMonth !== m.value) e.currentTarget.style.background = 'rgba(59,130,246,0.06)'; }}
-                          onMouseOut={e => { if (filterMonth !== m.value) e.currentTarget.style.background = 'transparent'; }}
-                        >
-                          {m.label}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* ── Year dropdown ── */}
-                <div style={{ position: 'relative' }}>
-                  <button
-                    onClick={() => setDropdownOpen(dropdownOpen === 'year' ? null : 'year')}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.5rem',
-                      padding: '0.45rem 0.9rem',
-                      background: dropdownOpen === 'year' ? 'var(--primary-light)' : 'var(--surface)',
-                      border: `1.5px solid ${dropdownOpen === 'year' ? 'var(--primary)' : 'var(--border-color)'}`,
-                      borderRadius: '10px',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      fontWeight: 600,
-                      color: dropdownOpen === 'year' ? 'var(--primary-dark)' : 'var(--text-dark)',
-                      minWidth: '90px',
-                      boxShadow: dropdownOpen === 'year' ? '0 0 0 3px var(--primary-light)' : 'var(--shadow-sm)',
-                      transition: 'all 0.2s cubic-bezier(0.4,0,0.2,1)',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>{years.find(y => y.value === filterYear)?.label}</span>
-                    <ChevronDown
-                      size={16}
-                      style={{
-                        color: dropdownOpen === 'year' ? 'var(--primary)' : 'var(--text-muted)',
-                        transition: 'transform 0.25s ease',
-                        transform: dropdownOpen === 'year' ? 'rotate(180deg)' : 'rotate(0deg)',
-                        flexShrink: 0,
-                      }}
-                    />
-                  </button>
-                  {dropdownOpen === 'year' && (
-                    <div style={{
-                      position: 'absolute', top: 'calc(100% + 6px)', left: 0,
-                      minWidth: '100%', zIndex: 200,
-                      background: 'var(--surface)',
-                      border: '1.5px solid var(--primary)',
-                      borderRadius: '12px',
-                      boxShadow: '0 8px 24px rgba(59,130,246,0.15)',
-                      padding: '0.35rem',
-                      maxHeight: '220px', overflowY: 'auto',
-                      animation: 'fadeIn 0.15s ease-out',
-                    }}>
-                      {years.map(y => (
-                        <div
-                          key={y.value}
-                          onClick={() => { setFilterYear(y.value); setDropdownOpen(null); }}
-                          style={{
-                            padding: '0.5rem 0.75rem',
-                            cursor: 'pointer',
-                            borderRadius: '8px',
-                            fontSize: '0.875rem',
-                            fontWeight: filterYear === y.value ? 600 : 400,
-                            background: filterYear === y.value ? 'var(--primary-light)' : 'transparent',
-                            color: filterYear === y.value ? 'var(--primary-dark)' : 'var(--text-dark)',
-                            transition: 'background 0.15s',
-                          }}
-                          onMouseOver={e => { if (filterYear !== y.value) e.currentTarget.style.background = 'rgba(59,130,246,0.06)'; }}
-                          onMouseOut={e => { if (filterYear !== y.value) e.currentTarget.style.background = 'transparent'; }}
-                        >
-                          {y.label}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
+        <div className="card tt-list-card" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', padding: '1.5rem', borderRadius: '16px' }}>
+          {/* ── Abas e filtros ── */}
+          <div className="tt-toolbar">
+            <div className="tt-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'history'}
+                className={`tt-tab${activeTab === 'history' ? ' active' : ''}`}
+                onClick={() => setActiveTab('history')}
+              >
+                Histórico
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'pending'}
+                className={`tt-tab${activeTab === 'pending' ? ' active' : ''}`}
+                onClick={() => setActiveTab('pending')}
+              >
+                Pendentes ({pendingVolunteers.length})
+              </button>
             </div>
 
+            <div className="tt-filters" ref={dropdownRef}>
+              <button
+                type="button"
+                className="ts-btn-secondary"
+                style={{ padding: '0.5rem 0.9rem' }}
+                onClick={() => {
+                  const now = new Date();
+                  setFilterMonth((now.getMonth() + 1).toString());
+                  setFilterYear(now.getFullYear().toString());
+                  setFilterDepartment('all');
+                }}
+              >
+                Hoje
+              </button>
 
+              {/* ── Departamento ── */}
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`ts-select${dropdownOpen === 'dept' ? ' open' : ''}`}
+                  style={{ minWidth: '170px' }}
+                  onClick={() => setDropdownOpen(dropdownOpen === 'dept' ? null : 'dept')}
+                >
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '200px' }}>
+                    {filterDepartment === 'all'
+                      ? 'Todos Departamentos'
+                      : departments?.find(d => d.id === filterDepartment)?.name || 'Todos Departamentos'}
+                  </span>
+                  <ChevronDown size={16} />
+                </button>
+                {dropdownOpen === 'dept' && (
+                  <div className="ts-menu" style={{ minWidth: '220px', maxHeight: '300px' }}>
+                    <div
+                      className={`ts-menu-item${filterDepartment === 'all' ? ' selected' : ''}`}
+                      onClick={() => { setFilterDepartment('all'); setDropdownOpen(null); }}
+                    >
+                      Todos Departamentos
+                    </div>
+                    {departments?.map(dept => (
+                      <div
+                        key={dept.id}
+                        className={`ts-menu-item${filterDepartment === dept.id ? ' selected' : ''}`}
+                        onClick={() => { setFilterDepartment(dept.id); setDropdownOpen(null); }}
+                      >
+                        {dept.name}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
+              {/* ── Mês ── */}
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`ts-select${dropdownOpen === 'month' ? ' open' : ''}`}
+                  style={{ minWidth: '140px' }}
+                  onClick={() => setDropdownOpen(dropdownOpen === 'month' ? null : 'month')}
+                >
+                  <span>{months.find(m => m.value === filterMonth)?.label}</span>
+                  <ChevronDown size={16} />
+                </button>
+                {dropdownOpen === 'month' && (
+                  <div className="ts-menu" style={{ maxHeight: '240px' }}>
+                    {months.map(m => (
+                      <div
+                        key={m.value}
+                        className={`ts-menu-item${filterMonth === m.value ? ' selected' : ''}`}
+                        onClick={() => { setFilterMonth(m.value); setDropdownOpen(null); }}
+                      >
+                        {m.label}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* ── Ano ── */}
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`ts-select${dropdownOpen === 'year' ? ' open' : ''}`}
+                  style={{ minWidth: '90px' }}
+                  onClick={() => setDropdownOpen(dropdownOpen === 'year' ? null : 'year')}
+                >
+                  <span>{years.find(y => y.value === filterYear)?.label}</span>
+                  <ChevronDown size={16} />
+                </button>
+                {dropdownOpen === 'year' && (
+                  <div className="ts-menu" style={{ maxHeight: '240px' }}>
+                    {years.map(y => (
+                      <div
+                        key={y.value}
+                        className={`ts-menu-item${filterYear === y.value ? ' selected' : ''}`}
+                        onClick={() => { setFilterYear(y.value); setDropdownOpen(null); }}
+                      >
+                        {y.label}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           {activeTab === 'history' ? (
             filteredTithes.length > 0 ? (
@@ -684,7 +531,7 @@ const Tithes = () => {
                       const volunteer = volunteers.find(v => v.id === tithe.volunteerId);
                       return (
                         <tr key={tithe.id}>
-                          <td>{new Date(tithe.date + 'T12:00:00').toLocaleDateString('pt-BR')}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{new Date(tithe.date + 'T12:00:00').toLocaleDateString('pt-BR')}</td>
                           <td className="font-bold">
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                               <span>{volunteer?.name || 'Desconhecido'}</span>
@@ -700,10 +547,10 @@ const Tithes = () => {
                               </div>
                             </div>
                           </td>
-                          <td className="font-bold" style={{ color: 'var(--primary-dark)' }}>
+                          <td className="font-bold" style={{ color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>
                             {formatCurrency(tithe.amount)}
                           </td>
-                          <td><span className="badge badge-blue">Recebido</span></td>
+                          <td><span className="badge badge-green">Recebido</span></td>
                           <td style={{ textAlign: 'right' }}>
                             <button
                               className="btn-icon danger"
@@ -753,7 +600,7 @@ const Tithes = () => {
                             </div>
                           </div>
                         </td>
-                        <td>{vol.contact || '-'}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{vol.contact || '-'}</td>
                         <td><span className="badge badge-red">Pendente</span></td>
                       </tr>
                     ))}
@@ -761,10 +608,10 @@ const Tithes = () => {
                 </table>
               </div>
             ) : (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', padding: '2rem', color: isFuture ? 'var(--text-muted)' : '#16a34a' }}>
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', padding: '2rem', color: isFuture ? 'var(--text-muted)' : '#4ade80' }}>
                 {isFuture
                   ? <CalendarX size={36} style={{ color: 'var(--text-muted)', opacity: 0.5 }} />
-                  : <CheckCircle size={36} style={{ color: '#16a34a' }} />}
+                  : <CheckCircle size={36} style={{ color: '#4ade80' }} />}
                 <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                   {isFuture
                     ? 'Este mês ainda não chegou'
@@ -783,9 +630,9 @@ const Tithes = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && createPortal(
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)', zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'fadeIn 0.2s ease-out' }}>
-          <div className="card" style={{ padding: '2.5rem', borderRadius: '20px', maxWidth: '420px', width: '95%', border: '1px solid var(--border-color)', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)', textAlign: 'center' }}>
-            <div style={{ background: 'var(--danger-light)', color: 'var(--danger)', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.7)', backdropFilter: 'blur(4px)', zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'fadeIn 0.2s ease-out' }}>
+          <div className="card" style={{ padding: '2.5rem', borderRadius: '16px', maxWidth: '420px', width: '95%', border: '1px solid var(--border-color)', boxShadow: '0 24px 60px rgba(0,0,0,0.6)', textAlign: 'center' }}>
+            <div style={{ background: 'rgba(239,68,68,0.14)', color: '#f87171', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
               <AlertCircle size={28} />
             </div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '0.75rem', color: 'var(--text-dark)' }}>Confirmar Exclusão</h3>
@@ -829,13 +676,16 @@ const Tithes = () => {
         <div style={{ position: 'fixed', top: '2rem', right: '2rem', zIndex: 100000, animation: 'slideInRight 0.3s ease-out' }}>
           <div style={{ 
             display: 'flex', alignItems: 'center', gap: '0.75rem', 
-            padding: '1rem 1.5rem', borderRadius: '12px', background: 'white', 
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
-            borderLeft: `4px solid ${toast.type === 'error' ? '#ef4444' : '#10b981'}`
+            padding: '1rem 1.5rem', borderRadius: '12px', background: 'var(--surface-2)',
+            borderTop: '1px solid var(--border-color)',
+            borderRight: '1px solid var(--border-color)',
+            borderBottom: '1px solid var(--border-color)',
+            borderLeft: `4px solid ${toast.type === 'error' ? '#f87171' : '#4ade80'}`,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.6)'
           }}>
-            {toast.type === 'error' ? <AlertCircle size={20} style={{ color: '#ef4444' }} /> : <CheckCircle size={20} style={{ color: '#10b981' }} />}
-            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#1e293b' }}>{toast.message}</span>
-            <button onClick={() => setToast(prev => ({ ...prev, visible: false }))} style={{ marginLeft: '1rem', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer' }}>
+            {toast.type === 'error' ? <AlertCircle size={20} style={{ color: '#f87171' }} /> : <CheckCircle size={20} style={{ color: '#4ade80' }} />}
+            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-dark)' }}>{toast.message}</span>
+            <button onClick={() => setToast(prev => ({ ...prev, visible: false }))} style={{ marginLeft: '1rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
               <CloseIcon size={16} />
             </button>
           </div>
@@ -845,5 +695,61 @@ const Tithes = () => {
     </div>
   );
 };
+
+// Abas, filtros e encaixe no celular (padrão escuro do site)
+const ttStyles = `
+.tt-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.tt-search { position: relative; width: 280px; }
+.tt-total {
+  background: var(--surface); border: 1px solid var(--border-color); border-radius: 16px;
+  padding: 0.45rem 1.25rem; min-width: 140px;
+  display: flex; flex-direction: column; align-items: center;
+}
+.tt-grid {
+  display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 1.25rem;
+  flex: 1; min-height: 0; overflow: hidden;
+}
+.tt-label {
+  display: block; margin-bottom: 0.5rem;
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.tt-toolbar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 0.75rem 1rem; margin-bottom: 1.25rem; flex-shrink: 0;
+}
+.tt-tabs {
+  display: inline-flex; gap: 0.25rem; padding: 0.25rem;
+  background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 12px;
+}
+.tt-tab {
+  padding: 0.45rem 1rem; border: none; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  background: transparent; color: var(--text-muted);
+  font-family: inherit; font-size: 0.875rem; font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+.tt-tab:hover { color: #ffffff; }
+.tt-tab.active { background: #ffffff; color: #000000; }
+.tt-filters { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.tt-page .table-container { overflow-x: auto; }
+
+@media (max-width: 1150px) {
+  .tt-grid { grid-template-columns: 340px minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .tt-grid { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .tt-list-card { overflow: visible !important; }
+}
+@media (max-width: 768px) {
+  .tt-page { padding: 0.5rem 0 1.5rem !important; }
+  .tt-page .tt-grid > .card { padding: 1.1rem !important; }
+  .tt-actions { width: 100%; }
+  .tt-search { width: 100%; }
+  .tt-actions > button { flex: 1 1 0; }
+  .tt-total { width: 100%; flex-direction: row; justify-content: space-between; align-items: center; }
+  .tt-tabs { width: 100%; }
+  .tt-tab { flex: 1; }
+}
+`;
 
 export default Tithes;

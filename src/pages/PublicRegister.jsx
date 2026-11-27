@@ -6,12 +6,11 @@ import {
   ChevronRight, ArrowLeft, Heart, Sparkles, ChevronDown, Shield,
   Calendar
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
 import { useChurch } from '../context/ChurchContext';
 import { supabase } from '../lib/supabase';
 import Dropdown from '../components/Dropdown';
 import { MANAUS_NEIGHBORHOODS_TO_ZONES } from '../utils/manausMapping';
-import logoImg from '../assets/cc-logo.webp';
+import logoImg from '../assets/chama-logo-branco.png';
 
 const MODES = {
   VOLUNTEER: 'voluntario',
@@ -19,6 +18,22 @@ const MODES = {
   COORDINATOR: 'coordenador'
 };
 
+// Traduz o motivo que o banco devolve (pub_register_*) para uma frase simples
+const REGISTER_ERRORS = {
+  name: 'confira o nome (use só letras, sem números ou links; de 2 a 120 caracteres).',
+  phone: 'confira o número de WhatsApp com DDD.',
+  contact: 'confira o número de WhatsApp com DDD.',
+  neighborhood: 'confira o bairro escolhido.',
+  neighborhoods: 'confira os bairros de atuação escolhidos.',
+  marital_status: 'escolha o estado civil na lista.',
+  age: 'confira a idade (de 0 a 120 anos).',
+  church_id: 'unidade (igreja) não encontrada. Selecione a unidade novamente.',
+  department_ids: 'confira os departamentos escolhidos.',
+  limite: 'muitos cadastros seguidos deste aparelho, desta rede ou deste número. Tente de novo mais tarde.',
+};
+
+const registerErrorMessage = (code) =>
+  REGISTER_ERRORS[code] || 'não foi possível salvar agora. Tente novamente.';
 
 
 const PublicRegister = () => {
@@ -26,7 +41,6 @@ const PublicRegister = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { churches } = useChurch();
-  const { addVisitor, addVolunteer, addLeader } = useApp();
 
   // churchId pode vir da query string ?church=ID ou ?church=cidade-nova
   const rawUrlChurchId = searchParams.get('church') || '';
@@ -114,10 +128,11 @@ const PublicRegister = () => {
   const isCoordinator = mode === MODES.COORDINATOR;
   const isVisitor = mode === MODES.REGISTER;
 
-  const accent = isVisitor ? '#f97316' : '#3b82f6';
-  const accentDark = isVisitor ? '#ea580c' : '#2563eb';
-  const accentAlpha = isVisitor ? 'rgba(249,115,22,0.10)' : 'rgba(59,130,246,0.10)';
-  const accentGradient = `linear-gradient(135deg, ${accent}, ${accentDark})`;
+  // Identidade do site da igreja: destaque branco sobre fundo preto
+  const accent = '#ffffff';
+  const accentDark = '#e5e5e5';
+  const accentAlpha = 'rgba(255,255,255,0.08)';
+  const accentGradient = '#ffffff';
 
   useEffect(() => {
     if (type && Object.values(MODES).includes(type)) setMode(type);
@@ -129,12 +144,10 @@ const PublicRegister = () => {
     if (!form.churchId || form.churchId.length < 30) { setDbDepartments([]); return; }
     setLoadingDepts(true);
     supabase
-      .from('departments')
-      .select('id, name')
-      .eq('church_id', form.churchId)
-      .order('name')
-      .then(({ data }) => {
-        setDbDepartments(data ?? []);
+      .rpc('pub_departments', { p_church: form.churchId })
+      .then(({ data, error }) => {
+        if (error) console.error('Erro ao buscar departamentos:', error);
+        setDbDepartments(Array.isArray(data) ? data : []);
         setLoadingDepts(false);
       });
   }, [form.churchId]);
@@ -213,13 +226,46 @@ const PublicRegister = () => {
 
     setSubmitting(true);
     try {
+      // O cadastro público passa por funções do banco que conferem os dados
+      // e gravam só os campos do formulário.
       let res;
-      if (isVolunteer) res = await addVolunteer({ ...form, departmentIds: selectedDeptIds });
-      else if (isCoordinator) res = await addLeader({ ...form, neighborhoods: selectedNeighborhoods.join(', ') });
-      else res = await addVisitor(form);
+      if (isVolunteer) {
+        res = await supabase.rpc('pub_register_volunteer', {
+          p: {
+            name: form.name,
+            contact: form.phone,
+            department_ids: selectedDeptIds,
+            church_id: form.churchId,
+          }
+        });
+      } else if (isCoordinator) {
+        res = await supabase.rpc('pub_register_coordinator', {
+          p: {
+            name: form.name,
+            phone: form.phone,
+            neighborhoods: selectedNeighborhoods.join(', '),
+            church_id: form.churchId,
+          }
+        });
+      } else {
+        const age = parseInt(form.age, 10);
+        res = await supabase.rpc('pub_register_visitor', {
+          p: {
+            name: form.name,
+            phone: form.phone,
+            neighborhood: form.neighborhood,
+            marital_status: form.maritalStatus || null,
+            age: Number.isNaN(age) ? null : age,
+            church_id: form.churchId,
+          }
+        });
+      }
 
       if (res?.error) {
-        alert("Ocorreu um erro no cadastro: " + res.error.message);
+        console.error(res.error);
+        alert("Ocorreu um erro no cadastro: " + registerErrorMessage());
+      } else if (!res?.data?.ok) {
+        alert("Ocorreu um erro no cadastro: " + registerErrorMessage(res?.data?.error));
       } else {
         setSuccess(true);
       }
@@ -234,13 +280,23 @@ const PublicRegister = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap');
 
+        /* Identidade visual do site da igreja: fundo preto, cartões escuros, letra DM Sans, destaque branco */
         .pr-page {
-          font-family: 'Inter', sans-serif;
+          --pr-bg: #0a0a0a;
+          --pr-surface: #141414;
+          --pr-surface-2: #1c1c1c;
+          --pr-line: #2e2e2e;
+          --pr-text: #ffffff;
+          --pr-soft: #d4d4d4;
+          --pr-muted: #a3a3a3;
+          font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+          color: var(--pr-text);
+          color-scheme: dark;
           min-height: 100dvh;
           width: 100%;
-          background: #f0f6ff;
+          background: var(--pr-bg);
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -254,16 +310,7 @@ const PublicRegister = () => {
           .pr-page { padding: 1.5rem 1rem; }
         }
 
-        .pr-orb {
-          position: fixed;
-          border-radius: 50%;
-          pointer-events: none;
-          filter: blur(90px);
-          opacity: 0.35;
-          z-index: 0;
-        }
-        .pr-orb-1 { top: -10%; left: -8%; width: 380px; height: 380px; background: radial-gradient(circle, #3b82f6, #2563eb); }
-        .pr-orb-2 { bottom: -10%; right: -8%; width: 320px; height: 320px; background: radial-gradient(circle, #3b82f6, #1d4ed8); }
+        .pr-orb { display: none; }
 
         .pr-card {
           position: relative;
@@ -271,13 +318,10 @@ const PublicRegister = () => {
           width: 100%;
           max-width: 460px;
           margin: auto;
-          background: rgba(255,255,255,0.88);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          border: 1px solid rgba(255,255,255,0.75);
-          border-radius: 24px;
+          background: var(--pr-surface);
+          border: 1px solid var(--pr-line);
+          border-radius: 16px;
           padding: 2rem;
-          box-shadow: 0 20px 40px -12px rgba(59,130,246,0.12), 0 4px 12px rgba(0,0,0,0.06);
           animation: prFadeIn 0.4s ease-out;
         }
 
@@ -287,15 +331,15 @@ const PublicRegister = () => {
         }
 
         @media (max-width: 500px) {
-          .pr-card { padding: 1.5rem 1.25rem; border-radius: 20px; }
+          .pr-card { padding: 1.5rem 1.25rem; }
           .pr-page { padding: 1rem 0.75rem; justify-content: flex-start; padding-top: 1.5rem; }
         }
 
         .pr-tabs {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          background: #f0f6ff;
-          border-radius: 14px;
+          background: var(--pr-surface-2);
+          border-radius: 12px;
           padding: 4px;
           margin-bottom: 1.5rem;
         }
@@ -308,13 +352,10 @@ const PublicRegister = () => {
           cursor: pointer;
           transition: all 0.2s;
           background: transparent;
-          color: #94a3b8;
+          color: var(--pr-muted);
           font-family: inherit;
         }
-        .pr-tab.active {
-          background: #fff;
-          box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-        }
+        .pr-tab.active { background: #fff; color: #000; }
 
         .pr-section-header {
           display: flex;
@@ -327,66 +368,67 @@ const PublicRegister = () => {
           border-radius: 12px;
           display: flex; align-items: center; justify-content: center;
           flex-shrink: 0;
+          background: var(--pr-surface-2) !important;
+          color: #fff !important;
         }
         .pr-section-title {
-          font-size: 1.05rem; font-weight: 700; color: #0f172a; line-height: 1.2;
+          font-size: 1.1rem; font-weight: 700; color: var(--pr-text); line-height: 1.2;
         }
         .pr-section-sub {
-          font-size: 0.78rem; color: #64748b; margin-top: 2px;
+          font-size: 0.82rem; color: var(--pr-muted); margin-top: 2px;
         }
 
         .pr-field { margin-bottom: 1rem; }
         .pr-label {
           display: block;
-          font-size: 0.8rem;
+          font-size: 0.85rem;
           font-weight: 600;
-          color: #475569;
-          margin-bottom: 0.35rem;
+          color: var(--pr-soft);
+          margin-bottom: 0.4rem;
           margin-left: 2px;
         }
         .pr-input-wrap { position: relative; }
         .pr-input-icon {
           position: absolute; left: 0.875rem; top: 50%;
           transform: translateY(-50%);
-          color: #94a3b8; pointer-events: none; z-index: 10;
+          color: var(--pr-muted); pointer-events: none; z-index: 10;
           display: flex; align-items: center;
         }
         .pr-select-arrow {
           position: absolute; right: 1rem; top: 50%;
           transform: translateY(-50%);
-          color: #94a3b8; pointer-events: none; z-index: 10;
+          color: var(--pr-muted); pointer-events: none; z-index: 10;
           display: flex; align-items: center;
         }
         .pr-input {
           width: 100%; height: 48px;
           padding: 0 1rem 0 2.75rem;
           border-radius: 12px;
-          border: 1.5px solid #e2e8f0;
-          background: #f8fafc;
-          font-size: 16px; color: #0f172a;
+          border: 1.5px solid var(--pr-line);
+          background: var(--pr-bg);
+          font-size: 16px; color: var(--pr-text);
           outline: none;
-          transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+          transition: border-color 0.2s, box-shadow 0.2s;
           font-family: inherit;
           box-sizing: border-box;
         }
         .pr-input:focus {
-          border-color: var(--pr-accent);
-          background: #fff;
-          box-shadow: 0 0 0 3px var(--pr-accent-alpha);
+          border-color: #fff;
+          box-shadow: 0 0 0 3px rgba(255,255,255,0.12);
         }
-        .pr-input::placeholder { color: #94a3b8; }
+        .pr-input::placeholder { color: #6b6b6b; }
         .pr-select { appearance: none; cursor: pointer; }
-        
+
         .pr-custom-select {
           display: flex; align-items: center; cursor: pointer; user-select: none;
         }
         .pr-dropdown {
           position: absolute; top: 100%; left: 0; right: 0;
-          background: #fff;
-          border: 1px solid #e2e8f0;
+          background: var(--pr-surface);
+          border: 1px solid var(--pr-line);
           border-radius: 12px;
           margin-top: 4px;
-          box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
+          box-shadow: 0 12px 32px rgba(0,0,0,0.6);
           z-index: 50;
           max-height: 220px; overflow-y: auto;
           padding: 6px;
@@ -395,11 +437,11 @@ const PublicRegister = () => {
           display: flex; align-items: center; gap: 0.75rem;
           padding: 0.65rem 1rem;
           border-radius: 8px; cursor: pointer;
-          font-size: 0.88rem; font-weight: 500; color: #475569;
+          font-size: 0.9rem; font-weight: 500; color: var(--pr-soft);
           transition: background 0.15s, color 0.15s;
         }
         .pr-dropdown-item:hover, .pr-dropdown-item.selected {
-          background: #f1f5f9; color: #0f172a;
+          background: var(--pr-surface-2); color: #fff;
         }
         .pr-overlay {
           position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -408,12 +450,12 @@ const PublicRegister = () => {
         /* Departamentos */
         .pr-dept-loading {
           text-align: center; padding: 1rem;
-          color: #94a3b8; font-size: 0.82rem;
+          color: var(--pr-muted); font-size: 0.85rem;
         }
 
         .pr-dept-grid {
           display: grid;
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 0.5rem;
           margin-top: 0.5rem;
         }
@@ -424,36 +466,32 @@ const PublicRegister = () => {
           display: flex; align-items: center; gap: 0.6rem;
           padding: 0.65rem 0.75rem;
           border-radius: 10px;
-          border: 1.5px solid #e2e8f0;
-          background: #f8fafc;
+          border: 1.5px solid var(--pr-line);
+          background: var(--pr-bg);
           cursor: pointer;
           transition: all 0.18s;
           font-family: inherit;
           text-align: left;
         }
-        .pr-dept-item:hover { border-color: var(--pr-accent); }
-        .pr-dept-item.active {
-          border-color: var(--pr-accent);
-          background: var(--pr-accent-alpha);
-        }
+        .pr-dept-item:hover { border-color: #6a6a6a; }
+        .pr-dept-item.active { border-color: #fff; background: rgba(255,255,255,0.08); }
         .pr-check {
           width: 18px; height: 18px; border-radius: 50%;
-          border: 2px solid #e2e8f0;
+          border: 2px solid #4a4a4a;
           display: flex; align-items: center; justify-content: center;
           flex-shrink: 0; transition: all 0.18s;
         }
-        .pr-dept-item.active .pr-check {
-          background: var(--pr-accent); border-color: var(--pr-accent);
-        }
-        .pr-dept-name { font-size: 0.78rem; font-weight: 600; color: #475569; }
-        .pr-dept-item.active .pr-dept-name { color: #0f172a; }
+        .pr-dept-item.active .pr-check { background: #fff; border-color: #fff; }
+        .pr-dept-name { font-size: 0.82rem; font-weight: 600; color: var(--pr-soft); min-width: 0; overflow-wrap: anywhere; }
+        .pr-dept-item.active .pr-dept-name { color: #fff; }
 
         /* Departamentos scroll */
         .pr-dept-scroll {
-          max-height: 200px;
+          max-height: 220px;
           overflow-y: auto;
+          overflow-x: hidden;
           display: grid;
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 0.4rem;
           margin-top: 0.4rem;
           padding-right: 2px;
@@ -470,90 +508,94 @@ const PublicRegister = () => {
           margin-bottom: 0.75rem;
         }
         .pr-zone-pill {
-          padding: 0.35rem 0.8rem;
-          border-radius: 8px; border: none;
-          background: #e2e8f0; color: #64748b;
-          font-weight: 600; font-size: 0.72rem;
+          padding: 0.4rem 0.85rem;
+          border-radius: 999px; border: 1px solid var(--pr-line);
+          background: transparent; color: var(--pr-muted);
+          font-weight: 600; font-size: 0.75rem;
           white-space: nowrap; cursor: pointer;
           transition: all 0.18s; font-family: inherit;
         }
-        .pr-zone-pill.active { background: var(--pr-accent); color: #fff; }
+        .pr-zone-pill:hover { color: #fff; border-color: #6a6a6a; }
+        .pr-zone-pill.active { background: #fff; color: #000; border-color: #fff; }
 
         .pr-nb-list {
-          max-height: 150px; overflow-y: auto;
+          max-height: 170px; overflow-y: auto;
           display: flex; flex-direction: column; gap: 0.35rem;
         }
         .pr-nb-item {
           display: flex; align-items: center; gap: 0.6rem;
           padding: 0.6rem 0.75rem;
           border-radius: 10px; border: 1.5px solid transparent;
-          background: #f8fafc; cursor: pointer;
+          background: var(--pr-surface-2); cursor: pointer;
           transition: all 0.18s; font-family: inherit; text-align: left;
         }
-        .pr-nb-item:hover { border-color: var(--pr-accent); }
-        .pr-nb-item.active { border-color: var(--pr-accent); background: var(--pr-accent-alpha); }
-        .pr-nb-item.active .pr-check { background: var(--pr-accent); border-color: var(--pr-accent); }
+        .pr-nb-item:hover { border-color: #4a4a4a; }
+        .pr-nb-item.active { border-color: #fff; background: rgba(255,255,255,0.08); }
+        .pr-nb-item.active .pr-check { background: #fff; border-color: #fff; }
 
-        /* Submit button */
+        /* Botão principal: branco com texto preto, como no site */
         .pr-btn {
           width: 100%; height: 50px;
-          border-radius: 14px; border: none;
-          color: #fff; font-size: 0.95rem; font-weight: 700;
+          border-radius: 12px; border: none;
+          color: #000; font-size: 1rem; font-weight: 700; letter-spacing: 0.01em;
           cursor: pointer; display: flex; align-items: center; justify-content: center;
-          gap: 0.5rem; transition: all 0.25s; margin-top: 1.25rem;
+          gap: 0.5rem; transition: background-color 0.2s, transform 0.2s; margin-top: 1.25rem;
           font-family: inherit;
-          box-shadow: 0 8px 20px -4px var(--pr-accent-alpha);
         }
-        .pr-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); }
+        .pr-btn:hover:not(:disabled) { background: #e5e5e5 !important; }
         .pr-btn:active { transform: scale(0.98); }
-        .pr-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+        .pr-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
         .pr-back {
           width: 100%; background: none; border: none;
-          color: #94a3b8; margin-top: 1rem;
-          font-size: 0.82rem; font-weight: 600;
+          color: var(--pr-muted); margin-top: 1rem;
+          font-size: 0.85rem; font-weight: 600;
           cursor: pointer; display: flex; align-items: center;
           justify-content: center; gap: 0.35rem;
           font-family: inherit; transition: color 0.2s;
         }
-        .pr-back:hover { color: #64748b; }
+        .pr-back:hover { color: #fff; }
 
-        /* Selector cards */
+        /* Botões de escolha (Voluntário / Visitante) */
         .pr-selector-btn {
           width: 100%; padding: 1.1rem;
-          border-radius: 16px; border: 1.5px solid #e2e8f0;
-          background: #fff; display: flex; align-items: center;
-          gap: 0.85rem; cursor: pointer; transition: all 0.2s;
-          text-align: left; font-family: inherit;
+          border-radius: 14px; border: 1px solid var(--pr-line);
+          background: var(--pr-surface-2); display: flex; align-items: center;
+          gap: 0.85rem; cursor: pointer; transition: border-color 0.2s, background-color 0.2s;
+          text-align: left; font-family: inherit; color: var(--pr-text);
         }
-        .pr-selector-btn:hover { border-color: var(--pr-accent-hover); transform: translateY(-2px); box-shadow: 0 8px 20px -6px rgba(0,0,0,0.08); }
+        .pr-selector-btn:hover { border-color: #fff; background: #222; }
 
-        .pr-logo { display: flex; justify-content: center; margin-bottom: 1.25rem; }
-        .pr-logo img { height: 56px; object-fit: contain; }
+        .pr-logo { display: flex; justify-content: center; margin-bottom: 1.5rem; }
+        .pr-logo img { height: 52px; width: auto; object-fit: contain; }
 
         .pr-success-icon {
           width: 60px; height: 60px; border-radius: 50%;
-          background: #f0fdf4; display: flex; align-items: center;
+          background: rgba(34,197,94,0.12); display: flex; align-items: center;
           justify-content: center; margin: 0 auto 1rem;
         }
 
         .pr-footer {
           position: relative; z-index: 10;
           margin-top: 1.5rem; text-align: center;
-          color: #94a3b8; font-size: 0.72rem; font-weight: 500;
+          color: #737373; font-size: 0.75rem; font-weight: 500;
         }
 
         .pr-zone-box {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
+          background: var(--pr-bg);
+          border: 1px solid var(--pr-line);
+          border-radius: 14px;
           padding: 1rem;
           margin-bottom: 1rem;
         }
         .pr-zone-label {
-          font-size: 0.8rem; font-weight: 600; color: #475569;
+          font-size: 0.85rem; font-weight: 600; color: var(--pr-soft);
           margin-bottom: 0.75rem; display: block;
         }
+
+        .pr-page ::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+        .pr-page ::-webkit-scrollbar-track, .pr-page ::-webkit-scrollbar-corner { background: transparent; }
+        .pr-page ::-webkit-scrollbar-thumb { background: #4a4a4a; border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
 
         .animate-spin { animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -572,9 +614,14 @@ const PublicRegister = () => {
             <div className="pr-success-icon">
               <CheckCircle2 size={30} color="#16a34a" />
             </div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginBottom: '0.5rem' }}>Cadastro Enviado!</h2>
-            <p style={{ color: '#64748b', fontSize: '0.875rem', lineHeight: 1.6, marginBottom: '1.75rem' }}>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.5rem' }}>Cadastro Enviado!</h2>
+            <p style={{ color: '#a3a3a3', fontSize: '0.92rem', lineHeight: 1.6, marginBottom: '1.75rem' }}>
               Seus dados foram recebidos com sucesso.<br />Bem-vindo(a) à Chama Church!
+              {isCoordinator && (
+                <>
+                  <br /><br />A equipe da igreja vai conferir o seu cadastro antes de começar a enviar visitantes para você.
+                </>
+              )}
             </p>
             <button
               onClick={() => {
@@ -597,8 +644,8 @@ const PublicRegister = () => {
               <img src={logoImg} alt="Chama Church" />
             </div>
             <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-              <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>Bem-vindo!</h1>
-              <p style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '0.3rem' }}>Como deseja se registrar na Chama Church?</p>
+              <h1 style={{ fontSize: '1.75rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.01em' }}>Bem-vindo!</h1>
+              <p style={{ color: '#a3a3a3', fontSize: '0.95rem', marginTop: '0.35rem' }}>Como deseja se registrar na Chama Church?</p>
             </div>
             <div style={{ display: 'grid', gap: '0.85rem' }}>
               <SelectorBtn
@@ -650,7 +697,7 @@ const PublicRegister = () => {
                       className="pr-input pr-custom-select"
                       onClick={() => setIsChurchOpen(!isChurchOpen)}
                     >
-                      {form.churchId ? churches.find(c => c.id === form.churchId)?.name : <span style={{ color: '#94a3b8' }}>Selecione sua unidade...</span>}
+                      {form.churchId ? churches.find(c => c.id === form.churchId)?.name : <span style={{ color: '#6b6b6b' }}>Selecione sua unidade...</span>}
                     </div>
                     <span className="pr-select-arrow"><ChevronDown size={16} /></span>
                   </div>
@@ -663,7 +710,7 @@ const PublicRegister = () => {
                           className="pr-dropdown-item"
                           onClick={() => { setForm({ ...form, churchId: '' }); setIsChurchOpen(false); }}
                         >
-                          <Church size={16} color="#94a3b8" />
+                          <Church size={16} color="#a3a3a3" />
                           Selecione sua unidade...
                         </div>
                         {churches.map(c => (
@@ -672,7 +719,7 @@ const PublicRegister = () => {
                             className={`pr-dropdown-item ${form.churchId === c.id ? 'selected' : ''}`}
                             onClick={() => { setForm({ ...form, churchId: c.id }); setIsChurchOpen(false); }}
                           >
-                            <Church size={16} color={form.churchId === c.id ? accent : "#64748b"} />
+                            <Church size={16} color={form.churchId === c.id ? accent : "#a3a3a3"} />
                             {c.name}
                           </div>
                         ))}
@@ -682,7 +729,7 @@ const PublicRegister = () => {
                 </div>
               ) : (
                 /* Igreja pré-selecionada via URL — mostra o nome da unidade de forma elegante */
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.75rem 1rem', background: 'var(--pr-accent-alpha)', borderRadius: '12px', marginBottom: '0.5rem', border: '1.5px solid var(--pr-accent)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.75rem 1rem', background: '#1c1c1c', borderRadius: '12px', marginBottom: '0.5rem', border: '1px solid #2e2e2e' }}>
                   <Church size={16} style={{ color: accent, flexShrink: 0 }} />
                   <span style={{ fontWeight: 700, fontSize: '0.9rem', color: accent }}>
                     {churches.find(c => c.id === form.churchId)?.name || 'Carregando unidade...'}
@@ -736,6 +783,7 @@ const PublicRegister = () => {
                     onSelect={opt => setForm({ ...form, maritalStatus: opt.value })}
                     placeholder="Selecione..."
                     icon={Heart}
+                    theme="dark"
                   />
                 </div>
               )}
@@ -793,7 +841,7 @@ const PublicRegister = () => {
                               className={`pr-dept-item ${selectedDeptIds.includes(d.id) ? 'active' : ''}`}
                             >
                               <div className="pr-check">
-                                {selectedDeptIds.includes(d.id) && <Check size={10} color="#fff" />}
+                                {selectedDeptIds.includes(d.id) && <Check size={10} color="#000" />}
                               </div>
                               <span className="pr-dept-name">{d.name}</span>
                             </button>
@@ -863,9 +911,9 @@ const PublicRegister = () => {
                             className={`pr-nb-item ${isSelected ? 'active' : ''}`}
                           >
                             <div className="pr-check">
-                              {isSelected && <Check size={10} color="#fff" />}
+                              {isSelected && <Check size={10} color="#000" />}
                             </div>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>{nb}</span>
+                            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#d4d4d4' }}>{nb}</span>
                           </button>
                         );
                       })}
@@ -919,20 +967,20 @@ const PublicRegister = () => {
   );
 };
 
-const SelectorBtn = ({ icon, color, title, desc, onClick }) => (
-  <button onClick={onClick} className="pr-selector-btn" style={{ '--pr-accent-hover': color }}>
+const SelectorBtn = ({ icon, title, desc, onClick }) => (
+  <button onClick={onClick} className="pr-selector-btn">
     <div style={{
       width: 44, height: 44, borderRadius: 12, flexShrink: 0,
-      background: `${color}12`, color,
+      background: '#262626', color: '#ffffff',
       display: 'flex', alignItems: 'center', justifyContent: 'center'
     }}>
       {icon}
     </div>
     <div style={{ flex: 1 }}>
-      <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>{title}</div>
-      <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>{desc}</div>
+      <div style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff' }}>{title}</div>
+      <div style={{ fontSize: '0.85rem', color: '#a3a3a3', marginTop: 2 }}>{desc}</div>
     </div>
-    <ChevronRight size={18} color="#cbd5e1" />
+    <ChevronRight size={18} color="#6b6b6b" />
   </button>
 );
 

@@ -68,11 +68,12 @@ const Autocomplete = ({ label, value, onChange, options, placeholder, icon: Icon
 
   return (
     <div className="form-group" ref={ref} style={{ position: 'relative', marginBottom: '1rem' }}>
-      {label && <label className="form-label">{label} {required && <span style={{ color: '#ef4444' }}>*</span>}</label>}
+      <style>{`.ac-input::placeholder { color: #6b6b6b; } .ac-clear:hover { background: #262626 !important; color: #ffffff !important; }`}</style>
+      {label && <label className="form-label">{label} {required && <span style={{ color: '#f87171' }}>*</span>}</label>}
       <div style={{ position: 'relative' }}>
         <div style={{
           position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)',
-          color: open ? 'var(--primary)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', transition: 'color 0.2s'
+          color: open ? '#ffffff' : '#a3a3a3', display: 'flex', alignItems: 'center', transition: 'color 0.2s', pointerEvents: 'none'
         }}>
           {Icon ? <Icon size={18} /> : <MapPin size={18} />}
         </div>
@@ -84,23 +85,26 @@ const Autocomplete = ({ label, value, onChange, options, placeholder, icon: Icon
           onFocus={() => setOpen(true)}
           placeholder={placeholder}
           autoComplete="off"
+          className="ac-input"
           style={{
-            width: '100%', padding: '0.85rem 1rem 0.85rem 2.75rem', borderRadius: '12px',
-            border: `2px solid ${open ? 'var(--primary)' : '#e2e8f0'}`,
-            fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500',
-            boxShadow: open ? '0 0 0 3px var(--primary-light)' : 'none',
-            background: 'white'
+            width: '100%', padding: '0.85rem 2.5rem 0.85rem 2.75rem', borderRadius: '12px',
+            border: `1px solid ${open ? '#ffffff' : '#2e2e2e'}`,
+            fontSize: '0.9rem', outline: 'none', transition: 'border-color 0.2s, box-shadow 0.2s', fontWeight: '500',
+            boxShadow: open ? '0 0 0 3px rgba(255,255,255,0.12)' : 'none',
+            background: '#0a0a0a', color: '#ffffff', fontFamily: 'inherit'
           }}
         />
         {inputValue && (
           <button
             type="button"
             onClick={() => { setInputValue(''); onChange(''); inputRef.current?.focus(); }}
+            className="ac-clear"
             style={{
               position: 'absolute', right: '1rem', top: '50%', transform: 'translateY(-50%)',
               background: 'none', border: 'none', cursor: 'pointer', padding: '4px',
-              color: 'var(--text-muted)', display: 'flex', alignItems: 'center'
+              color: '#a3a3a3', display: 'flex', alignItems: 'center', borderRadius: '6px'
             }}
+            title="Limpar"
           >
             <X size={14} />
           </button>
@@ -116,10 +120,10 @@ const Autocomplete = ({ label, value, onChange, options, placeholder, icon: Icon
             top: `${coords.top}px`, 
             left: `${coords.left}px`,
             width: `${coords.width}px`,
-            background: 'rgba(255, 255, 255, 0.95)', 
-            backdropFilter: 'blur(10px)',
-            border: '1px solid var(--border-color)', borderRadius: '16px',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.12)', zIndex: 10000, 
+            background: '#141414', color: '#ffffff', colorScheme: 'dark',
+            fontFamily: "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+            border: '1px solid #2e2e2e', borderRadius: '12px',
+            boxShadow: '0 16px 40px rgba(0,0,0,0.6)', zIndex: 10000, 
             maxHeight: '240px', overflowY: 'auto',
             animation: coords.openUp ? 'fadeIn 0.15s ease' : 'fadeInDown 0.15s ease',
             padding: '4px'
@@ -135,17 +139,17 @@ const Autocomplete = ({ label, value, onChange, options, placeholder, icon: Icon
                 style={{
                   width: '100%', display: 'flex', alignItems: 'center', gap: '0.75rem',
                   padding: '0.65rem 1rem', border: 'none', cursor: 'pointer', textAlign: 'left',
-                  background: isSelected ? 'var(--primary-light)' : 'transparent',
-                  borderRadius: '10px', transition: 'background 0.15s',
-                  marginBottom: '2px'
+                  background: isSelected ? 'rgba(255,255,255,0.10)' : 'transparent',
+                  borderRadius: '8px', transition: 'background 0.15s',
+                  marginBottom: '2px', fontFamily: 'inherit'
                 }}
-                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = '#f1f5f9'; }}
+                onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = '#1f1f1f'; }}
                 onMouseLeave={e => { if (!isSelected) e.currentTarget.style.background = 'transparent'; }}
               >
-                <div style={{ flex: 1, fontSize: '0.85rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? 'var(--primary-dark)' : 'var(--text-dark)' }}>
+                <div style={{ flex: 1, fontSize: '0.85rem', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#ffffff' : '#d4d4d4' }}>
                   {opt}
                 </div>
-                {isSelected && <Check size={14} color="var(--primary)" />}
+                {isSelected && <Check size={14} color="#ffffff" />}
               </button>
             );
           })}

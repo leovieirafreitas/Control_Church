@@ -1,6 +1,12 @@
 const https = require('https');
 
-const API_KEY = 'AIzaSyAuIuAjS-p0SoRcKvVQm50TKEnJ6-QmoY8';
+// A chave do Google NÃO fica mais no código. Rode assim:
+//   GOOGLE_MAPS_API_KEY=... node scratch/test_places_api.cjs
+const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+if (!API_KEY) {
+  console.error('Falta a variável de ambiente GOOGLE_MAPS_API_KEY. Exemplo: GOOGLE_MAPS_API_KEY=... node scratch/test_places_api.cjs');
+  process.exit(1);
+}
 const query = 'Cidade Nova, Manaus';
 const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${API_KEY}`;
 

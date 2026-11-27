@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { Plus, Edit2, X, Search, Trash2, Shield, Phone, MapPin, Map, CheckCircle, Check, Link2, Copy } from 'lucide-react';
 import { MANAUS_NEIGHBORHOODS_TO_ZONES } from '../utils/manausMapping';
 import { useChurch } from '../context/ChurchContext';
+import { PUBLIC_URL } from '../utils/publicUrl';
 
 // Mapeamento de Zonas de Manaus
 const MANAUS_ZONES = [
@@ -14,6 +15,176 @@ const MANAUS_ZONES = [
   "Zona Centro-Sul",
   "Zona Centro-Oeste"
 ];
+
+/* ─── Visual do site da igreja (igual nas 4 telas de Membresia) ───
+   Fundo #0a0a0a, cartões #141414 com borda #2e2e2e, destaque branco, letra DM Sans. */
+const MBR_STYLE = `
+.mbr-page { display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem; height: calc(100vh - 64px); overflow: hidden; color: #ffffff; }
+.mbr-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.mbr-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.2; }
+.mbr-sub { margin: 0.2rem 0 0; font-size: 0.9rem; color: #a3a3a3; }
+.mbr-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.mbr-actions .ts-btn-primary, .mbr-actions .ts-btn-secondary { height: 44px; padding: 0 1.25rem; font-size: 0.875rem; }
+
+.mbr-stats { flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.mbr-stat { background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.1rem 1.35rem; display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.mbr-stat-icon { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #262626; color: #ffffff; }
+.mbr-stat-icon.main { background: #ffffff; color: #000000; }
+.mbr-stat-icon.ok { background: rgba(34,197,94,0.12); color: #4ade80; }
+.mbr-stat-icon.warn { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.mbr-stat-icon.queue { background: rgba(249,115,22,0.12); color: #fb923c; }
+.mbr-stat-icon.bad { background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-stat-text { min-width: 0; }
+.mbr-stat-label { margin: 0; font-size: 0.72rem; font-weight: 600; color: #a3a3a3; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-stat-val { margin: 0.15rem 0 0; font-size: 2rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.mbr-page .card.mbr-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.5rem; box-shadow: none; }
+.mbr-card-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.mbr-card-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.mbr-count { background: #262626; color: #ffffff; border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+.mbr-search { position: relative; width: 100%; max-width: 320px; }
+.mbr-search > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-search input { width: 100%; padding: 0.65rem 1rem 0.65rem 2.6rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-family: inherit; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-search input::placeholder { color: #6b6b6b; }
+.mbr-search input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-scroll { flex: 1; min-height: 0; overflow: auto; }
+.mbr-page .table.mbr-table { background: transparent; color: #d4d4d4; }
+.mbr-page .table.mbr-table th { position: sticky; top: 0; z-index: 1; background: #141414; color: #a3a3a3; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #2e2e2e; }
+.mbr-page .table.mbr-table td { border-bottom: 1px solid #262626; color: #d4d4d4; font-size: 0.875rem; vertical-align: middle; }
+.mbr-page .table.mbr-table td.mbr-name { color: #ffffff; font-weight: 600; }
+.mbr-page .table.mbr-table tbody tr:hover { background: #1a1a1a; }
+.mbr-cell { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.mbr-muted { color: #a3a3a3; }
+.mbr-empty { padding: 3.5rem 1rem; text-align: center; color: #a3a3a3; background: #101010; border: 1px dashed #2e2e2e; border-radius: 16px; }
+
+.mbr-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mbr-modal { width: 100%; max-width: 500px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); color: #ffffff; color-scheme: dark; font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.mbr-modal button, .mbr-modal input { font-family: inherit; }
+.mbr-modal-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.5rem; border-bottom: 1px solid #262626; }
+.mbr-modal-head h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; letter-spacing: -0.01em; }
+.mbr-x { width: 34px; height: 34px; flex-shrink: 0; border: none; border-radius: 10px; background: transparent; color: #a3a3a3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+.mbr-x:hover { background: #262626; color: #ffffff; }
+.mbr-modal-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.35rem 1.5rem; }
+.mbr-modal-foot { flex-shrink: 0; display: flex; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid #262626; }
+.mbr-label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-req { color: #f87171; }
+.mbr-hint { margin: 0.4rem 0 0; font-size: 0.75rem; color: #a3a3a3; }
+/* Campos compartilhados (Dropdown, Autocomplete) dentro do modal: mesmo rótulo e espaçamento */
+.mbr-modal-body .form-group { margin-bottom: 0 !important; }
+.mbr-modal .form-group .form-label { margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-field { position: relative; }
+.mbr-field > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-input { width: 100%; padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-field > .mbr-input { padding-left: 2.5rem; }
+.mbr-input::placeholder { color: #6b6b6b; }
+.mbr-input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1rem; border-radius: 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+.mbr-btn:disabled { opacity: 0.5; cursor: default; }
+.mbr-btn-primary { background: #ffffff; color: #000000; border: 1px solid #ffffff; }
+.mbr-btn-primary:hover:not(:disabled) { background: #e5e5e5; border-color: #e5e5e5; }
+.mbr-btn-ghost { background: #1c1c1c; color: #ffffff; border: 1px solid #2e2e2e; }
+.mbr-btn-ghost:hover:not(:disabled) { background: #262626; }
+.mbr-btn-danger { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+.mbr-btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.24); color: #fecaca; }
+.mbr-confirm { padding: 2rem 1.75rem 1.5rem; text-align: center; }
+.mbr-confirm-icon { width: 60px; height: 60px; margin: 0 auto 1.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-confirm h3 { margin: 0 0 0.5rem; font-size: 1.2rem; font-weight: 700; color: #ffffff; }
+.mbr-confirm p { margin: 0; color: #a3a3a3; font-size: 0.92rem; line-height: 1.55; }
+.mbr-confirm p strong { color: #ffffff; }
+
+@media (max-width: 1100px) {
+  .mbr-page { height: auto; overflow: visible; }
+  .mbr-page .card.mbr-card { flex: none; }
+  .mbr-scroll { flex: none; max-height: 70vh; }
+}
+@media (max-width: 768px) {
+  .mbr-page { padding: 0.25rem 0 1rem; gap: 1rem; }
+  .mbr-title { font-size: 1.35rem; }
+  .mbr-actions { width: 100%; }
+  .mbr-actions > * { flex: 1 1 auto; }
+  .mbr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .mbr-stat { flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 0.9rem 1rem; }
+  .mbr-stat-icon { width: 36px; height: 36px; border-radius: 10px; }
+  .mbr-stat-icon svg { width: 18px; height: 18px; }
+  .mbr-stat-text { width: 100%; }
+  .mbr-stat-label { font-size: 0.66rem; white-space: normal; line-height: 1.35; }
+  .mbr-stat-val { font-size: 1.5rem; }
+  .mbr-page .card.mbr-card { padding: 1rem; }
+  .mbr-search { max-width: none; }
+  .mbr-page .table.mbr-table td.mbr-name { min-width: 150px; }
+  .mbr-modal-head, .mbr-modal-body, .mbr-modal-foot { padding-left: 1.15rem; padding-right: 1.15rem; }
+}
+`;
+
+/* Extras desta tela: modal grande de bairros (2 colunas), selos e etiquetas */
+const LDR_STYLE = `
+.ldr-modal { max-width: 1000px; }
+.ldr-head { padding: 1.5rem 2rem; align-items: flex-start; }
+.ldr-head-title { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.3rem; }
+.ldr-head-icon { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #ffffff; color: #000000; }
+.mbr-modal-head .ldr-head-title h3 { font-size: 1.35rem; letter-spacing: -0.02em; }
+.ldr-head-sub { margin: 0 0 0 calc(38px + 0.75rem); color: #a3a3a3; font-size: 0.875rem; }
+.ldr-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.ldr-left { width: 340px; flex-shrink: 0; overflow-y: auto; padding: 1.75rem; background: #101010; border-right: 1px solid #262626; display: flex; flex-direction: column; gap: 1.25rem; }
+.ldr-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; background: #141414; }
+.ldr-summary { background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.1rem; }
+.ldr-summary-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
+.ldr-summary-title { font-size: 0.72rem; font-weight: 700; color: #a3a3a3; text-transform: uppercase; letter-spacing: 0.06em; }
+.ldr-summary-count { background: #ffffff; color: #000000; padding: 0.15rem 0.6rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; }
+.ldr-picked { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: #1c1c1c; border: 1px solid #262626; padding: 0.55rem 0.5rem 0.55rem 0.8rem; border-radius: 10px; font-size: 0.82rem; font-weight: 600; color: #ffffff; }
+.ldr-picked button { width: 26px; height: 26px; border: none; border-radius: 8px; background: transparent; color: #a3a3a3; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ldr-picked button:hover { background: #262626; color: #ffffff; }
+.ldr-empty-pick { padding: 1.75rem 1rem; text-align: center; border: 1px dashed #2e2e2e; border-radius: 12px; font-size: 0.78rem; color: #a3a3a3; line-height: 1.45; }
+.ldr-tools { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.ldr-tabs { display: flex; gap: 0.3rem; background: #1c1c1c; border: 1px solid #262626; padding: 0.3rem; border-radius: 12px; overflow-x: auto; max-width: 100%; }
+.ldr-tab { padding: 0.55rem 0.95rem; border-radius: 9px; border: none; font-size: 0.78rem; font-weight: 700; cursor: pointer; white-space: nowrap; background: transparent; color: #a3a3a3; transition: background-color 0.15s, color 0.15s; }
+.ldr-tab:hover { color: #ffffff; }
+.ldr-tab.on { background: #ffffff; color: #000000; }
+.ldr-tools .mbr-search { flex: 1; min-width: 200px; max-width: none; }
+.ldr-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 0.4rem; }
+.ldr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.75rem; }
+.ldr-nb { padding: 1rem 1.1rem; border-radius: 14px; border: 1px solid #262626; background: #1c1c1c; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 0.35rem; transition: border-color 0.15s, background-color 0.15s; }
+.ldr-nb:hover:not(:disabled) { border-color: #525252; }
+.ldr-nb.on { background: rgba(255,255,255,0.08); border-color: #ffffff; }
+.ldr-nb:disabled { cursor: not-allowed; background: #141414; border-style: dashed; opacity: 0.75; }
+.ldr-nb-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.ldr-nb-icon { padding: 0.4rem; border-radius: 8px; display: flex; background: #262626; color: #a3a3a3; }
+.ldr-nb.on .ldr-nb-icon { background: #ffffff; color: #000000; }
+.ldr-nb-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; }
+.ldr-nb-name { margin-top: 0.4rem; font-size: 0.9rem; font-weight: 700; color: #d4d4d4; }
+.ldr-nb.on .ldr-nb-name { color: #ffffff; }
+.ldr-nb:disabled .ldr-nb-name { color: #737373; }
+.ldr-nb-sub { font-size: 0.65rem; font-weight: 700; color: #737373; text-transform: uppercase; letter-spacing: 0.04em; }
+.ldr-nb-sub.taken { color: #f87171; }
+.ldr-foot { justify-content: space-between; align-items: center; padding: 1.1rem 2rem; }
+.ldr-foot-info { font-size: 0.85rem; color: #a3a3a3; font-weight: 500; }
+.ldr-foot-btns { display: flex; gap: 0.75rem; }
+.ldr-foot-btns .mbr-btn { flex: 0 1 auto; padding: 0.75rem 1.25rem; }
+.ldr-pending { font-size: 0.8rem; font-weight: 700; color: #fbbf24; }
+.ldr-badge-wait { display: inline-flex; align-items: center; background: rgba(245,158,11,0.14); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); font-size: 0.72rem; padding: 0.28rem 0.65rem; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+.ldr-nbs { display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 380px; }
+.ldr-nb-tag { display: inline-flex; align-items: center; line-height: 1; white-space: nowrap; background: #1c1c1c; color: #d4d4d4; border: 1px solid #2e2e2e; font-size: 0.74rem; font-weight: 600; padding: 0.38rem 0.7rem; border-radius: 999px; }
+.ldr-nb-tag.more { background: #262626; color: #ffffff; font-weight: 700; cursor: help; }
+.ldr-approve { height: 32px; padding: 0 0.85rem; display: inline-flex; gap: 0.35rem; align-items: center; border-radius: 10px; cursor: pointer; white-space: nowrap; font-family: inherit; font-size: 0.78rem; font-weight: 700; background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); transition: background-color 0.2s; }
+.ldr-approve:hover { background: rgba(34,197,94,0.24); }
+.ldr-copy.done { border-color: #ffffff; }
+@media (max-width: 768px) {
+  .ldr-modal { max-height: 92vh; }
+  .ldr-head { padding: 1.1rem 1.15rem; }
+  .mbr-modal-head .ldr-head-title h3 { font-size: 1.1rem; }
+  .ldr-head-sub { margin-left: 0; font-size: 0.8rem; }
+  .ldr-body { flex-direction: column; overflow-y: auto; }
+  .ldr-left { width: auto; overflow: visible; padding: 1.15rem; border-right: none; border-bottom: 1px solid #262626; }
+  .ldr-right { padding: 1.15rem; overflow: visible; }
+  .ldr-list { overflow: visible; padding-right: 0; }
+  .ldr-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+  .ldr-foot { flex-direction: column; align-items: stretch; gap: 0.75rem; padding: 1rem 1.15rem; }
+  .ldr-foot-info { text-align: center; }
+  .ldr-foot-btns { flex-direction: column-reverse; gap: 0.6rem; }
+  .ldr-foot-btns .mbr-btn { flex: none; width: 100%; }
+  .ldr-picked-list { max-height: 220px; overflow-y: auto; }
+}
+`;
 
 /* ─── Modal de Coordenador ────────────────────────────────── */
 const LeaderModal = ({ leader, onSave, onClose, allLeaders = [] }) => {
@@ -85,136 +256,108 @@ const LeaderModal = ({ leader, onSave, onClose, allLeaders = [] }) => {
   };
 
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(12px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="animate-scale-up" style={{ 
-        maxWidth: '1000px', 
-        width: '95%', 
-        maxHeight: '90vh',
-        backgroundColor: 'var(--surface)',
-        display: 'flex',
-        flexDirection: 'column',
-        borderRadius: '28px',
-        overflow: 'hidden',
-        boxShadow: '0 25px 70px -15px rgba(0,0,0,0.4)',
-        border: '1px solid rgba(255,255,255,0.1)'
-      }}>
-        {/* Header Premium */}
-        <div style={{ padding: '2rem 2.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'linear-gradient(to right, #fff, #f8fafc)' }}>
+    <div className="mbr-overlay">
+      <div className="mbr-modal ldr-modal animate-scale-up">
+        {/* Header */}
+        <div className="mbr-modal-head ldr-head">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
-              <div style={{ backgroundColor: 'var(--primary)', color: 'white', padding: '0.5rem', borderRadius: '12px', display: 'flex' }}>
-                <Shield size={22} />
+            <div className="ldr-head-title">
+              <div className="ldr-head-icon">
+                <Shield size={20} />
               </div>
-              <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-dark)', letterSpacing: '-0.02em' }}>
+              <h3>
                 {leader ? 'Editar Coordenação' : 'Nova Coordenação de Bairro'}
               </h3>
             </div>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginLeft: '3rem' }}>
+            <p className="ldr-head-sub">
               Vincule coordenadores aos bairros para automação de visitantes.
             </p>
           </div>
-          <button onClick={onClose} className="btn-close">
-            <X size={20} color="var(--text-muted)" />
+          <button type="button" onClick={onClose} className="mbr-x" aria-label="Fechar">
+            <X size={20} />
           </button>
         </div>
 
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <div className="ldr-body">
           {/* Coluna Esquerda: Dados e Resumo */}
-          <div style={{ width: '340px', backgroundColor: '#f8fafc', borderRight: '1px solid var(--border-color)', padding: '2rem', overflowY: 'auto' }} className="custom-scrollbar">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-              <div>
-                <label style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
-                  Coordenador ou Casal
-                </label>
+          <div className="ldr-left custom-scrollbar">
+            <div>
+              <label className="mbr-label">Coordenador ou Casal</label>
+              <input 
+                type="text" 
+                className="mbr-input"
+                placeholder="Ex: Pedro e Ana"
+                value={form.name} 
+                onChange={e => setForm(p => ({ ...p, name: e.target.value }))} 
+              />
+            </div>
+
+            <div>
+              <label className="mbr-label">WhatsApp / Contato</label>
+              <div className="mbr-field">
+                <Phone size={16} />
                 <input 
                   type="text" 
-                  style={{ width: '100%', padding: '1rem', borderRadius: '14px', border: '2px solid #e2e8f0', fontSize: '0.95rem', fontWeight: '600', transition: 'var(--transition)', outline: 'none' }}
-                  onFocus={e => e.target.style.borderColor = 'var(--primary)'}
-                  onBlur={e => e.target.style.borderColor = '#e2e8f0'}
-                  placeholder="Ex: Pedro e Ana"
-                  value={form.name} 
-                  onChange={e => setForm(p => ({ ...p, name: e.target.value }))} 
+                  className="mbr-input"
+                  placeholder="(92) 00000-0000"
+                  value={form.phone} 
+                  onChange={handlePhoneChange} 
                 />
               </div>
+            </div>
 
-              <div>
-                <label style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '0.5rem' }}>
-                  WhatsApp / Contato
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Phone size={16} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                  <input 
-                    type="text" 
-                    style={{ width: '100%', padding: '1rem 1rem 1rem 2.75rem', borderRadius: '14px', border: '2px solid #e2e8f0', fontSize: '0.95rem', fontWeight: '600', transition: 'var(--transition)', outline: 'none' }}
-                    onFocus={e => e.target.style.borderColor = 'var(--primary)'}
-                    onBlur={e => e.target.style.borderColor = '#e2e8f0'}
-                    placeholder="(92) 00000-0000"
-                    value={form.phone} 
-                    onChange={handlePhoneChange} 
-                  />
-                </div>
+            <div className="ldr-summary">
+              <div className="ldr-summary-head">
+                <span className="ldr-summary-title">Bairros Ativos</span>
+                <span className="ldr-summary-count">{form.neighborhoods.length}</span>
               </div>
-
-              <div style={{ marginTop: '1rem', backgroundColor: 'white', padding: '1.25rem', borderRadius: '20px', border: '1px solid #e2e8f0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Bairros Ativos</span>
-                  <span style={{ backgroundColor: 'var(--primary)', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '8px', fontSize: '0.875rem', fontWeight: '800' }}>{form.neighborhoods.length}</span>
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {form.neighborhoods.length > 0 ? form.neighborhoods.map(nb => (
-                    <div key={nb} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', padding: '0.6rem 0.8rem', borderRadius: '10px', fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-dark)' }}>
-                      {nb}
-                      <button onClick={() => toggleNeighborhood(nb)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8' }}>
-                        <X size={14} />
-                      </button>
-                    </div>
-                  )) : (
-                    <div style={{ padding: '2rem 1rem', textAlign: 'center', border: '2px dashed #e2e8f0', borderRadius: '14px' }}>
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: '1.4' }}>
-                        Selecione os bairros no painel ao lado.
-                      </p>
-                    </div>
-                  )}
-                </div>
+              
+              <div className="ldr-picked-list custom-scrollbar" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {form.neighborhoods.length > 0 ? form.neighborhoods.map(nb => (
+                  <div key={nb} className="ldr-picked">
+                    {nb}
+                    <button type="button" onClick={() => toggleNeighborhood(nb)} title="Remover">
+                      <X size={14} />
+                    </button>
+                  </div>
+                )) : (
+                  <div className="ldr-empty-pick">
+                    Selecione os bairros no painel ao lado.
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Coluna Direita: Seleção de Bairros */}
-          <div style={{ flex: 1, backgroundColor: 'white', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: '0.4rem', backgroundColor: '#f1f5f9', padding: '0.4rem', borderRadius: '14px', overflowX: 'auto' }} className="scrollbar-hide">
+          <div className="ldr-right">
+            <div className="ldr-tools">
+              <div className="ldr-tabs scrollbar-hide">
                 {Object.keys(neighborhoodsByZone).map(zone => (
                   <button
                     key={zone}
+                    type="button"
                     onClick={() => setActiveZone(zone)}
-                    style={{
-                      padding: '0.6rem 1rem', borderRadius: '10px', border: 'none', fontSize: '0.75rem', fontWeight: '800', cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.2s',
-                      backgroundColor: activeZone === zone ? 'white' : 'transparent',
-                      color: activeZone === zone ? 'var(--primary)' : 'var(--text-muted)',
-                      boxShadow: activeZone === zone ? '0 4px 6px -1px rgba(0,0,0,0.05)' : 'none'
-                    }}
+                    className={`ldr-tab${activeZone === zone ? ' on' : ''}`}
                   >
                     {zone.replace('Zona ', '')}
                   </button>
                 ))}
               </div>
 
-              <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
-                <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <div className="mbr-search">
+                <Search size={18} />
                 <input
                   type="text"
                   placeholder="Pesquisar bairro..."
-                  style={{ width: '100%', padding: '0.8rem 1rem 0.8rem 2.75rem', borderRadius: '12px', border: 'none', backgroundColor: '#f8fafc', fontSize: '0.875rem', fontWeight: '500' }}
                   value={nbSearch}
                   onChange={e => setNbSearch(e.target.value)}
                 />
               </div>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', paddingRight: '0.5rem' }} className="custom-scrollbar">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.75rem' }}>
+            <div className="ldr-list custom-scrollbar">
+              <div className="ldr-grid">
                 {neighborhoodsByZone[activeZone]
                   .filter(nb => nb.toLowerCase().includes(nbSearch.toLowerCase()))
                   .map(nb => {
@@ -225,27 +368,22 @@ const LeaderModal = ({ leader, onSave, onClose, allLeaders = [] }) => {
                     return (
                       <button
                         key={nb}
+                        type="button"
                         onClick={() => !isTaken && toggleNeighborhood(nb)}
                         disabled={isTaken}
-                        style={{
-                          padding: '1.25rem', borderRadius: '20px', border: '2px solid', textAlign: 'left', cursor: isTaken ? 'not-allowed' : 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', gap: '0.4rem', position: 'relative',
-                          backgroundColor: isTaken ? '#f1f5f9' : (isSelected ? 'var(--primary-light)' : '#f8fafc'),
-                          borderColor: isSelected ? 'var(--primary)' : 'transparent',
-                          opacity: isTaken ? 0.7 : 1,
-                          filter: isTaken ? 'grayscale(1)' : 'none'
-                        }}
+                        className={`ldr-nb${isSelected ? ' on' : ''}`}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                          <div style={{ padding: '0.4rem', borderRadius: '8px', backgroundColor: isTaken ? '#cbd5e1' : (isSelected ? 'var(--primary)' : 'white'), color: isTaken ? 'white' : (isSelected ? 'white' : '#94a3b8'), display: 'flex' }}>
+                        <div className="ldr-nb-top">
+                          <div className="ldr-nb-icon">
                             {isSelected ? <Check size={14} /> : (isTaken ? <Shield size={14} /> : <MapPin size={14} />)}
                           </div>
-                          {isSelected && <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />}
+                          {isSelected && <div className="ldr-nb-dot" />}
                         </div>
-                        <span style={{ fontSize: '0.9rem', fontWeight: '700', color: isTaken ? '#64748b' : (isSelected ? 'var(--primary-dark)' : 'var(--text-dark)'), marginTop: '0.5rem' }}>{nb}</span>
+                        <span className="ldr-nb-name">{nb}</span>
                         {isTaken ? (
-                          <span style={{ fontSize: '0.65rem', fontWeight: '800', color: '#ef4444', textTransform: 'uppercase' }}>Ocupado: {takenBy}</span>
+                          <span className="ldr-nb-sub taken">Ocupado: {takenBy}</span>
                         ) : (
-                          <span style={{ fontSize: '0.65rem', fontWeight: '700', color: '#94a3b8', textTransform: 'uppercase' }}>{activeZone}</span>
+                          <span className="ldr-nb-sub">{activeZone}</span>
                         )}
                       </button>
                     );
@@ -256,18 +394,19 @@ const LeaderModal = ({ leader, onSave, onClose, allLeaders = [] }) => {
         </div>
 
         {/* Footer */}
-        <div style={{ padding: '1.5rem 2.5rem', backgroundColor: '#f8fafc', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+        <div className="mbr-modal-foot ldr-foot">
+          <span className="ldr-foot-info">
             {form.neighborhoods.length} bairro(s) selecionado(s)
           </span>
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button onClick={onClose} className="btn btn-outline">
+          <div className="ldr-foot-btns">
+            <button type="button" onClick={onClose} className="mbr-btn mbr-btn-ghost">
               Cancelar
             </button>
             <button 
+              type="button"
               onClick={handleSave} 
               disabled={saving} 
-              className="btn btn-primary"
+              className="mbr-btn mbr-btn-primary"
             >
               {saving ? 'Processando...' : <><Shield size={18} /> Confirmar Coordenação</>}
             </button>
@@ -281,7 +420,7 @@ const LeaderModal = ({ leader, onSave, onClose, allLeaders = [] }) => {
 
 /* ─── Página Principal ─────────────────────────────────────── */
 const Leaders = () => {
-  const { leaders, addLeader, updateLeader, deleteLeader, loading } = useApp();
+  const { leaders, addLeader, updateLeader, deleteLeader, approveLeader, loading } = useApp();
   const { activeChurch } = useChurch();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingLeader, setEditingLeader] = useState(null);
@@ -301,16 +440,25 @@ const Leaders = () => {
         .replace(/\s+/g, '-');
     }
     const churchQuery = slug ? `?church=${slug}` : '';
-    const baseUrl = window.location.origin;
+    const baseUrl = PUBLIC_URL;
     const url = `${baseUrl}/register/coordenador${churchQuery}`;
     navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Quem se cadastrou pelo link público e ainda não foi aprovado aparece primeiro.
+  const isPending = (l) => l.aprovado === false;
+  const pendingCount = leaders.filter(isPending).length;
   const filteredLeaders = leaders
     .filter(l => l.name.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => (isPending(b) - isPending(a)) || a.name.localeCompare(b.name));
+
+  const handleApprove = async (l) => {
+    if (!window.confirm(`Aprovar ${l.name} como coordenador?\n\nDepois de aprovado, os visitantes dos bairros dele passam a ser enviados para ele automaticamente.`)) return;
+    const { error } = await approveLeader(l.id);
+    if (error) alert('Erro ao aprovar coordenador: ' + error.message);
+  };
 
   const handleSave = async (id, data) => {
     if (id) await updateLeader(id, data);
@@ -333,116 +481,92 @@ const Leaders = () => {
     return acc + nbs.length;
   }, 0);
 
-  if (loading) return <div className="p-8 text-center text-muted">Carregando coordenadores...</div>;
+  if (loading) return <div className="p-8 text-center" style={{ color: '#a3a3a3' }}>Carregando coordenadores...</div>;
 
   return (
-    <div className="animate-fade-in flex-container" style={{ padding: '1.5rem 2rem', height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+    <div className="mbr-page animate-fade-in">
+      <style>{MBR_STYLE + LDR_STYLE}</style>
+      <div className="mbr-head">
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Coordenadores de Bairro</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Gestão de coordenadores responsáveis por áreas geográficas</p>
+          <h2 className="mbr-title">Coordenadores de Bairro</h2>
+          <p className="mbr-sub">Gestão de coordenadores responsáveis por áreas geográficas</p>
         </div>
-         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          <button 
-            onClick={copyRegisterLink} 
-            style={{ 
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#ffffff', color: copied ? '#3b82f6' : '#475569', 
-              border: copied ? '1.5px solid #3b82f6' : '1.5px solid #e2e8f0',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.06)', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor='#3b82f6'; e.currentTarget.style.color='#3b82f6'; e.currentTarget.style.background='#eff6ff'; }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor=copied ? '#3b82f6' : '#e2e8f0'; e.currentTarget.style.color=copied ? '#3b82f6' : '#475569'; e.currentTarget.style.background='#ffffff'; }}
-          >
+        <div className="mbr-actions">
+          <button onClick={copyRegisterLink} className={`ts-btn-secondary ldr-copy${copied ? ' done' : ''}`}>
             {copied ? <><Check size={18} /> Link Copiado!</> : <><Link2 size={18} /> Copiar Link Cadastro</>}
           </button>
-          <button 
-            onClick={() => { setEditingLeader(null); setModalOpen(true); }} 
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#3b82f6', color: 'white', border: 'none',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(59,130,246,0.3)', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform='translateY(-2px)'}
-            onMouseLeave={e => e.currentTarget.style.transform='translateY(0)'}
-          >
+          <button onClick={() => { setEditingLeader(null); setModalOpen(true); }} className="ts-btn-primary">
             <Plus size={20} /> Novo Coordenador
           </button>
         </div>
       </div>
 
       {/* ── Stats Cards ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem', flexShrink: 0 }}>
-        <div style={{
-          background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-          borderRadius: '24px', padding: '1.25rem 1.75rem', color: 'white',
-          display: 'flex', alignItems: 'center', gap: '1.5rem',
-          boxShadow: '0 10px 25px -5px rgba(59,130,246,0.3)',
-          transition: 'all 0.4s ease'
-        }}>
-          <div style={{ background: 'rgba(255,255,255,0.2)', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Shield size={28} color="white" />
+      <div className="mbr-stats">
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon main">
+            <Shield size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.9, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total de Coordenadores</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800 }}>{leaders.length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Total de Coordenadores</p>
+            <h2 className="mbr-stat-val">{leaders.length}</h2>
           </div>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#eff6ff', color: '#3b82f6', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <MapPin size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon">
+            <MapPin size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Bairros Atendidos</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{totalNeighborhoodsCount}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Bairros Atendidos</p>
+            <h2 className="mbr-stat-val">{totalNeighborhoodsCount}</h2>
           </div>
         </div>
       </div>
 
-      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem', borderRadius: '24px', minHeight: 0, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', gap: '1rem', flexWrap: 'wrap' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155', margin: 0 }}>Coordenadores Ativos ({filteredLeaders.length})</h3>
-          <div style={{ position: 'relative', maxWidth: '320px', width: '100%' }}>
-            <Search size={18} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+      <div className="card mbr-card">
+        <div className="mbr-card-head">
+          <h3 className="mbr-card-title">
+            Coordenadores Ativos <span className="mbr-count">{filteredLeaders.length}</span>
+            {pendingCount > 0 && (
+              <span className="ldr-pending">· {pendingCount} aguardando aprovação</span>
+            )}
+          </h3>
+          <div className="mbr-search">
+            <Search size={18} />
             <input
               type="text"
               placeholder="Pesquisar coordenador..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{
-                width: '100%', padding: '0.65rem 1rem 0.65rem 2.6rem',
-                borderRadius: '20px', border: '1.5px solid #e2e8f0',
-                fontSize: '0.9rem', outline: 'none', fontWeight: 500,
-                boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-              }}
-              onFocus={e => e.target.style.borderColor = '#3b82f6'}
-              onBlur={e => e.target.style.borderColor = '#e2e8f0'}
             />
           </div>
         </div>
 
         {filteredLeaders.length > 0 ? (
-          <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }} className="custom-scrollbar">
-            <table className="table">
+          <div className="mbr-scroll custom-scrollbar">
+            <table className="table mbr-table">
               <thead>
                 <tr>
                   <th>Nome / Casal</th>
                   <th>Bairros Sob Responsabilidade</th>
                   <th>Contato</th>
-                  <th style={{ width: '100px' }}>Ações</th>
+                  <th style={{ width: '170px' }}>Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredLeaders.map((l) => (
                   <tr key={l.id}>
-                    <td className="font-bold">{l.name}</td>
+                    <td className="mbr-name">
+                      {l.name}
+                      {isPending(l) && (
+                        <div style={{ marginTop: '0.35rem' }}>
+                          <span className="ldr-badge-wait" title="Cadastrou-se pelo link público. Não recebe visitantes até ser aprovado.">Aguardando aprovação</span>
+                        </div>
+                      )}
+                    </td>
                     <td>
-                      <div className="flex flex-wrap gap-2" style={{ maxWidth: '350px' }} title={l.neighborhoods}>
+                      <div className="ldr-nbs" title={l.neighborhoods}>
                         {l.neighborhoods ? (
                           (() => {
                             const allNbs = l.neighborhoods.split(',').map(n => n.trim()).filter(Boolean);
@@ -452,27 +576,36 @@ const Leaders = () => {
                             return (
                               <>
                                 {visibleNbs.map(nb => (
-                                  <span key={nb} className="badge badge-blue" style={{ fontSize: '0.75rem', padding: '0.4rem 0.75rem', borderRadius: '20px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', lineHeight: '1', fontWeight: '600' }}>{nb}</span>
+                                  <span key={nb} className="ldr-nb-tag">{nb}</span>
                                 ))}
                                 {hiddenCount > 0 && (
-                                  <span className="badge" style={{ backgroundColor: '#e2e8f0', color: '#475569', fontSize: '0.75rem', padding: '0.4rem 0.75rem', borderRadius: '20px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', lineHeight: '1', fontWeight: '800', cursor: 'help' }}>
+                                  <span className="ldr-nb-tag more">
                                     +{hiddenCount}
                                   </span>
                                 )}
                               </>
                             );
                           })()
-                        ) : <span className="text-muted text-sm">Nenhum bairro vinculado</span>}
+                        ) : <span className="mbr-muted" style={{ fontSize: '0.85rem' }}>Nenhum bairro vinculado</span>}
                       </div>
                     </td>
                     <td>
-                      <div className="flex items-center gap-2">
-                        <Phone size={14} className="text-muted" />
+                      <div className="mbr-cell">
+                        <Phone size={14} className="mbr-muted" />
                         {l.phone || '—'}
                       </div>
                     </td>
                     <td>
-                      <div className="flex gap-3">
+                      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        {isPending(l) && (
+                          <button
+                            onClick={() => handleApprove(l)}
+                            title="Aprovar coordenador"
+                            className="ldr-approve"
+                          >
+                            <Check size={14} /> Aprovar
+                          </button>
+                        )}
                         <button onClick={() => { setEditingLeader(l); setModalOpen(true); }} className="btn-icon" title="Editar">
                           <Edit2 size={16} />
                         </button>
@@ -487,7 +620,7 @@ const Leaders = () => {
             </table>
           </div>
         ) : (
-          <div className="p-12 text-center text-muted">
+          <div className="mbr-empty">
             {search ? 'Nenhum coordenador encontrado.' : 'Nenhum coordenador cadastrado.'}
           </div>
         )}
@@ -503,23 +636,20 @@ const Leaders = () => {
       )}
 
       {showDeleteModal && ReactDOM.createPortal(
-        <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="animate-scale-up" style={{
-            maxWidth: '400px', width: '90%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)'
-          }}>
-            <div style={{ padding: '2rem 2rem 1.5rem', textAlign: 'center' }}>
-              <div style={{ width: '64px', height: '64px', backgroundColor: '#fee2e2', color: '#ef4444', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
-                <Trash2 size={32} />
+        <div className="mbr-overlay">
+          <div className="mbr-modal animate-scale-up" style={{ maxWidth: '400px' }}>
+            <div className="mbr-confirm">
+              <div className="mbr-confirm-icon">
+                <Trash2 size={28} />
               </div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)', marginBottom: '0.5rem' }}>Excluir Coordenador</h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: '1.5' }}>
-                Deseja realmente excluir <strong style={{color: 'var(--text-dark)'}}>{leaderToDelete?.name}</strong>? Esta ação não pode ser desfeita.
+              <h3>Excluir Coordenador</h3>
+              <p>
+                Deseja realmente excluir <strong>{leaderToDelete?.name}</strong>? Esta ação não pode ser desfeita.
               </p>
             </div>
-            <div style={{ padding: '1.25rem 2rem', backgroundColor: '#f8fafc', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem' }}>
-              <button onClick={() => setShowDeleteModal(false)} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.borderColor='#cbd5e1'} onMouseLeave={e=>e.target.style.borderColor='#e2e8f0'}>Cancelar</button>
-              <button onClick={confirmDelete} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: '#ef4444', fontWeight: '700', color: 'white', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.background='#dc2626'} onMouseLeave={e=>e.target.style.background='#ef4444'}>Excluir</button>
+            <div className="mbr-modal-foot">
+              <button type="button" onClick={() => setShowDeleteModal(false)} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+              <button type="button" onClick={confirmDelete} className="mbr-btn mbr-btn-danger">Excluir</button>
             </div>
           </div>
         </div>,

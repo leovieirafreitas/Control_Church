@@ -103,13 +103,13 @@ const VolunteerSearch = ({
     <div className="vs-wrap" ref={containerRef}>
       {selected ? (
         <div className="vs-selected" style={{ 
-          display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0.75rem', 
-          border: '1px solid var(--primary)', borderRadius: '12px', background: 'white',
-          boxShadow: '0 4px 12px rgba(59,130,246,0.08)', animation: 'fadeIn 0.2s ease-out'
+          display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0.75rem',
+          border: '1px solid #525252', borderRadius: '12px', background: 'var(--bg-color)',
+          boxShadow: 'none', animation: 'fadeIn 0.2s ease-out'
         }}>
           <div className="vs-selected-avatar" style={{
-            width: '36px', height: '36px', background: 'linear-gradient(135deg, var(--primary), var(--primary-dark))',
-            color: 'white', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: '36px', height: '36px', background: '#ffffff',
+            color: '#000000', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 800, fontSize: '0.7rem', flexShrink: 0
           }}>
             {selected.initials || getInitials(selected.name)}
@@ -122,7 +122,7 @@ const VolunteerSearch = ({
             onClick={handleClear} 
             type="button" 
             style={{
-              background: 'var(--bg-color)',
+              background: 'var(--surface-3)',
               border: 'none',
               color: 'var(--text-muted)',
               padding: '6px',
@@ -137,8 +137,9 @@ const VolunteerSearch = ({
       ) : (
         <div className={`vs-search-wrap ${focused ? 'vs-focused' : ''}`} style={{
           display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.65rem 1rem',
-          border: '1px solid var(--border-color)', borderRadius: '12px', background: 'var(--surface)',
-          transition: 'var(--transition)'
+          border: `1px solid ${focused ? '#ffffff' : 'var(--border-color)'}`, borderRadius: '12px', background: 'var(--bg-color)',
+          boxShadow: focused ? '0 0 0 3px rgba(255,255,255,0.12)' : 'none',
+          transition: 'border-color 0.2s, box-shadow 0.2s'
         }}>
           <Search size={16} style={{ color: 'var(--text-muted)' }} />
           <input
@@ -152,7 +153,7 @@ const VolunteerSearch = ({
             onBlur={() => setFocused(false)}
             onKeyDown={handleKeyDown}
             autoComplete="off"
-            style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: '0.9rem' }}
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', color: 'var(--text-dark)', fontSize: '0.9rem', boxShadow: 'none' }}
           />
         </div>
       )}
@@ -160,8 +161,8 @@ const VolunteerSearch = ({
       {open && !selected && (
         <div className="vs-dropdown" style={{
           position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0,
-          background: 'white', border: '1px solid var(--border-color)', borderRadius: '14px',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.12)', zIndex: 1000, maxHeight: '280px', overflowY: 'auto',
+          background: 'var(--surface)', border: '1px solid var(--border-color)', borderRadius: '12px',
+          boxShadow: '0 12px 32px rgba(0,0,0,0.6)', zIndex: 1000, maxHeight: '280px', overflowY: 'auto',
           padding: '0.5rem', animation: 'fadeIn 0.2s ease-out'
         }}>
           {filtered.length === 0 ? (
@@ -188,8 +189,8 @@ const VolunteerSearch = ({
               >
                 <div style={{
                   width: '34px', height: '34px', borderRadius: '8px', 
-                  background: idx === highlighted ? 'var(--primary)' : 'var(--bg-color)',
-                  color: idx === highlighted ? 'white' : 'var(--primary)',
+                  background: idx === highlighted ? '#ffffff' : 'var(--surface-3)',
+                  color: idx === highlighted ? '#000000' : '#ffffff',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontWeight: 700, fontSize: '0.7rem', transition: 'var(--transition)'
                 }}>

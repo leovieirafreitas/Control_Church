@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import ReactDOM from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useApp } from '../context/AppContext';
@@ -14,6 +15,160 @@ import DatePicker from '../components/DatePicker';
 import Dropdown from '../components/Dropdown';
 import Autocomplete from '../components/Autocomplete';
 import { MANAUS_NEIGHBORHOODS_TO_ZONES } from '../utils/manausMapping';
+
+/* ─── Visual do site da igreja (igual nas 4 telas de Membresia) ───
+   Fundo #0a0a0a, cartões #141414 com borda #2e2e2e, destaque branco, letra DM Sans. */
+const MBR_STYLE = `
+.mbr-page { display: flex; flex-direction: column; gap: 1.5rem; padding: 1.5rem; height: calc(100vh - 64px); overflow: hidden; color: #ffffff; }
+.mbr-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.mbr-title { margin: 0; font-size: 1.5rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.2; }
+.mbr-sub { margin: 0.2rem 0 0; font-size: 0.9rem; color: #a3a3a3; }
+.mbr-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.mbr-actions .ts-btn-primary, .mbr-actions .ts-btn-secondary { height: 44px; padding: 0 1.25rem; font-size: 0.875rem; }
+
+.mbr-stats { flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.mbr-stat { background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.1rem 1.35rem; display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.mbr-stat-icon { width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #262626; color: #ffffff; }
+.mbr-stat-icon.main { background: #ffffff; color: #000000; }
+.mbr-stat-icon.ok { background: rgba(34,197,94,0.12); color: #4ade80; }
+.mbr-stat-icon.warn { background: rgba(245,158,11,0.12); color: #fbbf24; }
+.mbr-stat-icon.queue { background: rgba(249,115,22,0.12); color: #fb923c; }
+.mbr-stat-icon.bad { background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-stat-text { min-width: 0; }
+.mbr-stat-label { margin: 0; font-size: 0.72rem; font-weight: 600; color: #a3a3a3; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mbr-stat-val { margin: 0.15rem 0 0; font-size: 2rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+.mbr-page .card.mbr-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; padding: 1.5rem; box-shadow: none; }
+.mbr-card-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.mbr-card-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.mbr-count { background: #262626; color: #ffffff; border-radius: 999px; padding: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+.mbr-search { position: relative; width: 100%; max-width: 320px; }
+.mbr-search > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-search input { width: 100%; padding: 0.65rem 1rem 0.65rem 2.6rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-family: inherit; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-search input::placeholder { color: #6b6b6b; }
+.mbr-search input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-scroll { flex: 1; min-height: 0; overflow: auto; }
+.mbr-page .table.mbr-table { background: transparent; color: #d4d4d4; }
+.mbr-page .table.mbr-table th { position: sticky; top: 0; z-index: 1; background: #141414; color: #a3a3a3; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #2e2e2e; }
+.mbr-page .table.mbr-table td { border-bottom: 1px solid #262626; color: #d4d4d4; font-size: 0.875rem; vertical-align: middle; }
+.mbr-page .table.mbr-table td.mbr-name { color: #ffffff; font-weight: 600; }
+.mbr-page .table.mbr-table tbody tr:hover { background: #1a1a1a; }
+.mbr-cell { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.mbr-muted { color: #a3a3a3; }
+.mbr-empty { padding: 3.5rem 1rem; text-align: center; color: #a3a3a3; background: #101010; border: 1px dashed #2e2e2e; border-radius: 16px; }
+
+.mbr-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mbr-modal { width: 100%; max-width: 500px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #141414; border: 1px solid #2e2e2e; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.6); color: #ffffff; color-scheme: dark; font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.mbr-modal button, .mbr-modal input { font-family: inherit; }
+.mbr-modal-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.5rem; border-bottom: 1px solid #262626; }
+.mbr-modal-head h3 { margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff; letter-spacing: -0.01em; }
+.mbr-x { width: 34px; height: 34px; flex-shrink: 0; border: none; border-radius: 10px; background: transparent; color: #a3a3a3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+.mbr-x:hover { background: #262626; color: #ffffff; }
+.mbr-modal-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.35rem 1.5rem; }
+.mbr-modal-foot { flex-shrink: 0; display: flex; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid #262626; }
+.mbr-label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-req { color: #f87171; }
+.mbr-hint { margin: 0.4rem 0 0; font-size: 0.75rem; color: #a3a3a3; }
+/* Campos compartilhados (Dropdown, Autocomplete) dentro do modal: mesmo rótulo e espaçamento */
+.mbr-modal-body .form-group { margin-bottom: 0 !important; }
+.mbr-modal .form-group .form-label { margin-bottom: 0.4rem; font-size: 0.85rem; font-weight: 600; color: #d4d4d4; }
+.mbr-field { position: relative; }
+.mbr-field > svg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #a3a3a3; pointer-events: none; }
+.mbr-input { width: 100%; padding: 0.8rem 1rem; border-radius: 12px; border: 1px solid #2e2e2e; background: #0a0a0a; color: #ffffff; font-size: 0.9rem; font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.mbr-field > .mbr-input { padding-left: 2.5rem; }
+.mbr-input::placeholder { color: #6b6b6b; }
+.mbr-input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.mbr-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem 1rem; border-radius: 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+.mbr-btn:disabled { opacity: 0.5; cursor: default; }
+.mbr-btn-primary { background: #ffffff; color: #000000; border: 1px solid #ffffff; }
+.mbr-btn-primary:hover:not(:disabled) { background: #e5e5e5; border-color: #e5e5e5; }
+.mbr-btn-ghost { background: #1c1c1c; color: #ffffff; border: 1px solid #2e2e2e; }
+.mbr-btn-ghost:hover:not(:disabled) { background: #262626; }
+.mbr-btn-danger { background: rgba(239,68,68,0.14); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+.mbr-btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.24); color: #fecaca; }
+.mbr-confirm { padding: 2rem 1.75rem 1.5rem; text-align: center; }
+.mbr-confirm-icon { width: 60px; height: 60px; margin: 0 auto 1.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(239,68,68,0.12); color: #f87171; }
+.mbr-confirm h3 { margin: 0 0 0.5rem; font-size: 1.2rem; font-weight: 700; color: #ffffff; }
+.mbr-confirm p { margin: 0; color: #a3a3a3; font-size: 0.92rem; line-height: 1.55; }
+.mbr-confirm p strong { color: #ffffff; }
+
+@media (max-width: 1100px) {
+  .mbr-page { height: auto; overflow: visible; }
+  .mbr-page .card.mbr-card { flex: none; }
+  .mbr-scroll { flex: none; max-height: 70vh; }
+}
+@media (max-width: 768px) {
+  .mbr-page { padding: 0.25rem 0 1rem; gap: 1rem; }
+  .mbr-title { font-size: 1.35rem; }
+  .mbr-actions { width: 100%; }
+  .mbr-actions > * { flex: 1 1 auto; }
+  .mbr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .mbr-stat { flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 0.9rem 1rem; }
+  .mbr-stat-icon { width: 36px; height: 36px; border-radius: 10px; }
+  .mbr-stat-icon svg { width: 18px; height: 18px; }
+  .mbr-stat-text { width: 100%; }
+  .mbr-stat-label { font-size: 0.66rem; white-space: normal; line-height: 1.35; }
+  .mbr-stat-val { font-size: 1.5rem; }
+  .mbr-page .card.mbr-card { padding: 1rem; }
+  .mbr-search { max-width: none; }
+  .mbr-page .table.mbr-table td.mbr-name { min-width: 150px; }
+  .mbr-modal-head, .mbr-modal-body, .mbr-modal-foot { padding-left: 1.15rem; padding-right: 1.15rem; }
+}
+`;
+
+/* Extras desta tela: 5 números, filtros, selos de retorno e botões de ação */
+const VIS_STYLE = `
+.vis-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.vis-stats .mbr-stat { padding: 1rem 1.1rem; gap: 0.85rem; }
+.vis-stats .mbr-stat-icon { width: 42px; height: 42px; }
+.vis-stats .mbr-stat-label { white-space: normal; font-size: 0.7rem; letter-spacing: 0.05em; line-height: 1.3; }
+.vis-date { width: 200px; }
+.vis-heart { color: #f87171; }
+.mbr-card-head.vis-card-head { flex-direction: column; align-items: stretch; }
+.vis-filters { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.vis-filters .mbr-search { flex: 1; min-width: 220px; max-width: none; }
+.vis-filters .mbr-search input { height: 51px; }
+/* Mesma altura nos 3 filtros (um deles tem ícone e ficava mais alto) */
+.vis-filters > div > div > button { min-height: 51px !important; padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+.mbr-page .table.mbr-table.vis-table th,
+.mbr-page .table.mbr-table.vis-table td { padding: 0.85rem 0.6rem; }
+.mbr-page .table.mbr-table.vis-table td { font-size: 0.84rem; }
+.vis-row-actions { display: flex; gap: 0.4rem; align-items: center; }
+.vis-title-row { display: flex; align-items: center; gap: 0.6rem 1rem; flex-wrap: wrap; min-width: 0; }
+.vis-urlfilter { display: flex; min-width: 0; }
+.vis-urlfilter-chip { display: inline-flex; align-items: center; gap: 0.55rem; max-width: 100%; min-width: 0; padding: 0.35rem 0.4rem 0.35rem 0.85rem; border-radius: 999px; background: #1c1c1c; border: 1px solid #2e2e2e; color: #d4d4d4; font-size: 0.85rem; font-weight: 500; }
+.vis-urlfilter-chip > svg { color: #a3a3a3; flex-shrink: 0; }
+.vis-urlfilter-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vis-urlfilter-text strong { color: #ffffff; font-weight: 700; }
+.vis-urlfilter-count { flex-shrink: 0; background: #262626; color: #ffffff; border-radius: 999px; padding: 1px 9px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.vis-urlfilter-chip button { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; border: none; background: transparent; color: #a3a3a3; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s, color 0.15s; }
+.vis-urlfilter-chip button:hover { background: #262626; color: #ffffff; }
+.vis-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap; width: fit-content; border: 1px solid transparent; }
+.vis-pill.ok { background: rgba(34,197,94,0.12); color: #4ade80; border-color: rgba(34,197,94,0.25); }
+.vis-pill.bad { background: rgba(239,68,68,0.12); color: #f87171; border-color: rgba(239,68,68,0.25); }
+.vis-pill.wait { background: #1c1c1c; color: #a3a3a3; border-color: #2e2e2e; }
+.vis-pill.queue { background: rgba(249,115,22,0.12); color: #fb923c; border-color: rgba(249,115,22,0.25); }
+.vis-wa { width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem; border-radius: 12px; cursor: pointer; font-size: 0.9rem; font-weight: 700; background: rgba(34,197,94,0.12); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); transition: background-color 0.2s; }
+.vis-wa:hover { background: rgba(34,197,94,0.2); }
+.vis-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end; }
+.vis-grid2 .mbr-input { height: 56px; } /* mesma altura do campo Estado Civil ao lado */
+.vis-promote-icon { width: 72px; height: 72px; margin: 0 auto 1.25rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #ffffff; color: #000000; }
+@media (max-width: 1100px) {
+  .vis-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vis-stats > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 768px) {
+  .vis-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vis-actions .ts-btn-secondary { white-space: normal; height: auto; min-height: 44px; padding: 0.55rem 0.75rem; line-height: 1.2; text-align: center; }
+  .vis-actions .vis-new { order: -1; grid-column: 1 / -1; }
+  .vis-actions .vis-date { width: auto; grid-column: 1 / -1; order: 1; }
+  .vis-filters { justify-content: stretch; }
+  .vis-filters > * { flex: 1 1 100%; min-width: 0 !important; max-width: none !important; }
+  .vis-filters .mbr-search { max-width: none; }
+  .vis-stats > :first-child { flex-direction: row; align-items: center; }
+}
+@media (max-width: 480px) { .vis-grid2 { grid-template-columns: 1fr; } }
+`;
 
 /* ─── Modal de Novo Visitante ────────────────────────── */
 const AddVisitorModal = ({ leaders, neighborhoods, onSave, onClose }) => {
@@ -53,40 +208,35 @@ const AddVisitorModal = ({ leaders, neighborhoods, onSave, onClose }) => {
   };
 
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-      <div className="animate-scale-up" style={{ 
-        maxWidth: '450px', width: '95%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh'
-      }}>
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-dark)' }}>Novo Visitante</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
-            <X size={20} color="var(--text-muted)" />
+    <div className="mbr-overlay">
+      <div className="mbr-modal animate-scale-up" style={{ maxWidth: '460px' }}>
+        <div className="mbr-modal-head">
+          <h3>Novo Visitante</h3>
+          <button type="button" onClick={onClose} className="mbr-x" aria-label="Fechar">
+            <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="custom-scrollbar" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} className="mbr-modal-body custom-scrollbar">
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nome Completo</label>
+            <label className="mbr-label">Nome Completo</label>
             <input 
               type="text" 
               autoFocus
-              style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              className="mbr-input"
               value={form.name} 
               onChange={e => setForm(p => ({ ...p, name: e.target.value }))} 
               required 
             />
           </div>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Telefone / WhatsApp</label>
-            <div style={{ position: 'relative' }}>
-              <Phone size={16} color="#94a3b8" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <label className="mbr-label">Telefone / WhatsApp</label>
+            <div className="mbr-field">
+              <Phone size={16} />
               <input 
                 type="text" 
                 placeholder="(00) 00000-0000"
-                style={{ width: '100%', padding: '0.85rem 1rem 0.85rem 2.5rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-                onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                className="mbr-input"
                 value={form.phone} 
                 onChange={handlePhoneChange} 
               />
@@ -101,7 +251,7 @@ const AddVisitorModal = ({ leaders, neighborhoods, onSave, onClose }) => {
             icon={MapPin}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'end' }}>
+          <div className="vis-grid2">
             <div>
               <Dropdown
                 label="Estado Civil"
@@ -119,13 +269,13 @@ const AddVisitorModal = ({ leaders, neighborhoods, onSave, onClose }) => {
                 icon={Heart}
               />
             </div>
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Idade</label>
+            <div>
+              <label className="mbr-label">Idade</label>
               <input 
                 type="number" 
                 min="0"
                 max="120"
-                style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500', height: '48px' }}
+                className="mbr-input"
                 value={form.age} 
                 onChange={e => setForm(p => ({ ...p, age: e.target.value }))} 
               />
@@ -142,13 +292,13 @@ const AddVisitorModal = ({ leaders, neighborhoods, onSave, onClose }) => {
               placeholder="Auto-atribuição por bairro..."
               icon={Shield}
             />
-            <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>Se vazio, o sistema tentará mapear pelo bairro automaticamente.</p>
+            <p className="mbr-hint">Se vazio, o sistema tentará mapear pelo bairro automaticamente.</p>
           </div>
         </form>
 
-        <div style={{ padding: '1.25rem 1.75rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem', background: '#f8fafc' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.borderColor='#cbd5e1'} onMouseLeave={e=>e.currentTarget.style.borderColor='#e2e8f0'}>Cancelar</button>
-          <button onClick={handleSubmit} disabled={saving} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: 'var(--primary)', fontWeight: '700', color: 'white', cursor: 'pointer', transition: '0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }} onMouseEnter={e=>e.currentTarget.style.background='var(--primary-dark)'} onMouseLeave={e=>e.currentTarget.style.background='var(--primary)'}>
+        <div className="mbr-modal-foot">
+          <button type="button" onClick={onClose} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+          <button type="button" onClick={handleSubmit} disabled={saving} className="mbr-btn mbr-btn-primary">
             {saving ? 'Cadastrando...' : <><CheckCircle size={18} /> Cadastrar Visitante</>}
           </button>
         </div>
@@ -218,38 +368,33 @@ const EditVisitorModal = ({ visitor, leaders, neighborhoods, churches, onSave, o
   };
 
   return ReactDOM.createPortal(
-    <div className="modal-overlay" style={{ backdropFilter: 'blur(8px)', backgroundColor: 'rgba(15, 23, 42, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-      <div className="animate-scale-up" style={{ 
-        maxWidth: '450px', width: '95%', backgroundColor: 'white', borderRadius: '24px', overflow: 'hidden',
-        boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh'
-      }}>
-        <div style={{ padding: '1.25rem 1.75rem', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-dark)' }}>Editar Visitante</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}>
-            <X size={20} color="var(--text-muted)" />
+    <div className="mbr-overlay">
+      <div className="mbr-modal animate-scale-up" style={{ maxWidth: '460px' }}>
+        <div className="mbr-modal-head">
+          <h3>Editar Visitante</h3>
+          <button type="button" onClick={onClose} className="mbr-x" aria-label="Fechar">
+            <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="custom-scrollbar" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto' }}>
+        <form onSubmit={handleSave} className="mbr-modal-body custom-scrollbar">
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Nome Completo</label>
+            <label className="mbr-label">Nome Completo</label>
             <input 
               type="text" 
-              style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-              onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              className="mbr-input"
               value={form.name} 
               onChange={e => setForm(p => ({ ...p, name: e.target.value }))} 
               required 
             />
           </div>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Telefone / WhatsApp</label>
-            <div style={{ position: 'relative' }}>
-              <Phone size={16} color="#94a3b8" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <label className="mbr-label">Telefone / WhatsApp</label>
+            <div className="mbr-field">
+              <Phone size={16} />
               <input 
                 type="text" 
-                style={{ width: '100%', padding: '0.85rem 1rem 0.85rem 2.5rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500' }}
-                onFocus={e => e.target.style.borderColor = 'var(--primary)'} onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                className="mbr-input"
                 value={form.phone} 
                 onChange={handlePhoneChange} 
               />
@@ -264,7 +409,7 @@ const EditVisitorModal = ({ visitor, leaders, neighborhoods, churches, onSave, o
             icon={MapPin}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'end' }}>
+          <div className="vis-grid2">
             <div>
               <Dropdown
                 label="Estado Civil"
@@ -282,13 +427,13 @@ const EditVisitorModal = ({ visitor, leaders, neighborhoods, churches, onSave, o
                 icon={Heart}
               />
             </div>
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '0.4rem', textTransform: 'uppercase' }}>Idade</label>
+            <div>
+              <label className="mbr-label">Idade</label>
               <input 
                 type="number" 
                 min="0"
                 max="120"
-                style={{ width: '100%', padding: '0.85rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0', fontSize: '0.9rem', outline: 'none', transition: '0.2s', fontWeight: '500', height: '48px' }}
+                className="mbr-input"
                 value={form.age} 
                 onChange={e => setForm(p => ({ ...p, age: e.target.value }))} 
               />
@@ -327,8 +472,7 @@ const EditVisitorModal = ({ visitor, leaders, neighborhoods, churches, onSave, o
           {form.assigned_leader_id && (
             <button
               type="button"
-              style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', border: 'none', background: '#e8f9ef', color: '#128c7e', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', cursor: 'pointer', transition: '0.2s', fontSize: '0.9rem', marginTop: '0.5rem' }}
-              onMouseEnter={e => e.currentTarget.style.background = '#dcfce7'} onMouseLeave={e => e.currentTarget.style.background = '#e8f9ef'}
+              className="vis-wa"
               onClick={() => {
                 const leader = leaders.find(l => l.id === form.assigned_leader_id);
                 if (!leader || !leader.phone) {
@@ -344,9 +488,9 @@ const EditVisitorModal = ({ visitor, leaders, neighborhoods, churches, onSave, o
           )}
         </form>
 
-        <div style={{ padding: '1.25rem 1.75rem', borderTop: '1px solid var(--border-color)', display: 'flex', gap: '1rem', background: '#f8fafc' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.borderColor='#cbd5e1'} onMouseLeave={e=>e.currentTarget.style.borderColor='#e2e8f0'}>Cancelar</button>
-          <button onClick={handleSave} disabled={saving} style={{ flex: 1, padding: '0.85rem', borderRadius: '12px', border: 'none', background: 'var(--primary)', fontWeight: '700', color: 'white', cursor: 'pointer', transition: '0.2s', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--primary-dark)'} onMouseLeave={e => e.currentTarget.style.background = 'var(--primary)'}>
+        <div className="mbr-modal-foot">
+          <button type="button" onClick={onClose} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+          <button type="button" onClick={handleSave} disabled={saving} className="mbr-btn mbr-btn-primary">
             {saving ? 'Salvando...' : <><Save size={18} /> Salvar Alterações</>}
           </button>
         </div>
@@ -383,6 +527,24 @@ const Visitors = () => {
   const [filterZone, setFilterZone] = useState('all');
   const [filterDate, setFilterDate] = useState('');
 
+  // Filtro vindo do endereço (botão "Ver os N visitantes" do mapa do Dashboard):
+  //   /visitors?coordenador=<id>  -> só os visitantes desse coordenador
+  //   /visitors?semCoordenador=1  -> só os visitantes sem coordenador
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlNoCoordinator = searchParams.get('semCoordenador') === '1';
+  const urlCoordinator = urlNoCoordinator ? null : (searchParams.get('coordenador') || null);
+  const urlFilterActive = urlNoCoordinator || !!urlCoordinator;
+  const urlCoordinatorName = urlCoordinator
+    ? (leaders.find(l => String(l.id) === urlCoordinator)?.name || 'não encontrado')
+    : null;
+
+  const clearUrlFilter = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('coordenador');
+    next.delete('semCoordenador');
+    setSearchParams(next, { replace: true });
+  };
+
   const filteredVisitors = React.useMemo(() => {
     return visitors
       .filter(v => {
@@ -405,6 +567,10 @@ const Visitors = () => {
           matchesZone = zone === filterZone;
         }
 
+        let matchesUrl = true;
+        if (urlNoCoordinator) matchesUrl = !v.assigned_leader_id;
+        else if (urlCoordinator) matchesUrl = String(v.assigned_leader_id) === urlCoordinator;
+
         let matchesDate = true;
         if (filterDate) {
           const dateObj = new Date(v.createdAt);
@@ -412,10 +578,10 @@ const Visitors = () => {
           matchesDate = visitorDate === filterDate;
         }
 
-        return matchesSearch && matchesStatus && matchesCoordinator && matchesZone && matchesDate;
+        return matchesSearch && matchesStatus && matchesCoordinator && matchesZone && matchesDate && matchesUrl;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)); // Mais recentes primeiro
-  }, [visitors, visitorSearch, filterStatus, filterCoordinator, filterZone, filterDate]);
+  }, [visitors, visitorSearch, filterStatus, filterCoordinator, filterZone, filterDate, urlCoordinator, urlNoCoordinator]);
 
   const exportToPDF = () => {
     const doc = new jsPDF();
@@ -584,34 +750,25 @@ const Visitors = () => {
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-muted">Carregando visitantes...</div>;
+  if (loading) return <div className="p-8 text-center" style={{ color: '#a3a3a3' }}>Carregando visitantes...</div>;
 
   return (
-    <div className="animate-fade-in dashboard-main-wrapper" style={{ display: 'flex', flexDirection: 'column', padding: '1.5rem', height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
+    <div className="mbr-page animate-fade-in">
+      <style>{MBR_STYLE + VIS_STYLE}</style>
 
       {/* ── Header ── */}
-      <div style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="mbr-head">
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Visitantes / Inscrições</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Acompanhe novos visitantes e pessoas interessadas</p>
+          <h2 className="mbr-title">Visitantes / Inscrições</h2>
+          <p className="mbr-sub">Acompanhe novos visitantes e pessoas interessadas</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <button
-            onClick={exportToPDF}
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.25rem',
-              display: 'flex', gap: '0.5rem', alignItems: 'center',
-              background: 'white', color: '#64748b', border: '1.5px solid #e2e8f0',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'white'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
-          >
+        <div className="mbr-actions vis-actions">
+          <button onClick={exportToPDF} className="ts-btn-secondary">
             <FileDown size={18} /> Relatório PDF
           </button>
 
-          <div style={{ width: '200px' }}>
+          <div className="vis-date">
             <DatePicker value={filterDate} onChange={setFilterDate} placeholder="Filtrar por data" />
           </div>
 
@@ -620,104 +777,98 @@ const Visitors = () => {
               const slug = activeChurch?.name ? activeChurch.name.toLowerCase().replace('chama church - ', '').replace(/ /g, '-') : '';
               window.open(`/decisoes?church=${slug}`, '_blank');
             }}
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.25rem',
-              display: 'flex', gap: '0.5rem', alignItems: 'center',
-              background: '#fef2f2', color: '#ef4444', border: '1.5px solid #fecaca',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => { e.currentTarget.style.background = '#fee2e2'; e.currentTarget.style.borderColor = '#fca5a5'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.borderColor = '#fecaca'; }}
+            className="ts-btn-secondary"
           >
-            <Heart size={18} /> Confirmar Decisões
+            <Heart size={18} className="vis-heart" /> Confirmar Decisões
           </button>
 
-          <button
-            onClick={() => setShowAddModal(true)}
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#3b82f6', color: 'white', border: 'none',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(59,130,246,0.3)', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
-          >
+          <button onClick={() => setShowAddModal(true)} className="ts-btn-primary vis-new">
             <UserPlus size={18} /> Novo Visitante
           </button>
         </div>
       </div>
 
       {/* ── Banners de Status ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', marginBottom: '2rem', flexShrink: 0 }}>
+      <div className="mbr-stats vis-stats">
 
-        {/* Total — card grande (ocupa 2 colunas como em Voluntários) */}
-        <div style={{
-          gridColumn: 'span 2',
-          background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-          borderRadius: '24px', padding: '1.25rem 1.75rem', color: 'white',
-          display: 'flex', alignItems: 'center', gap: '1.5rem',
-          boxShadow: '0 10px 25px -5px rgba(59,130,246,0.3)'
-        }}>
-          <div style={{ background: 'rgba(255,255,255,0.2)', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <UserPlus size={28} />
+        {/* Total (destaque) */}
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon main">
+            <UserPlus size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.9, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total de Visitantes</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800 }}>{visitors.length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Total de Visitantes</p>
+            <h2 className="mbr-stat-val">{visitors.length}</h2>
           </div>
         </div>
 
         {/* Fila de Espera */}
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#fff7ed', color: '#f97316', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <AlertCircle size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon queue">
+            <AlertCircle size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Fila de Espera</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{visitors.filter(v => !v.assigned_leader_id).length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Fila de Espera</p>
+            <h2 className="mbr-stat-val">{visitors.filter(v => !v.assigned_leader_id).length}</h2>
           </div>
         </div>
 
         {/* Pendentes */}
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#fefce8', color: '#ca8a04', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Clock size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon warn">
+            <Clock size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Pendentes</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{visitors.filter(v => v.followup_status === 'pending' || !v.followup_status).length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Pendentes</p>
+            <h2 className="mbr-stat-val">{visitors.filter(v => v.followup_status === 'pending' || !v.followup_status).length}</h2>
           </div>
         </div>
 
         {/* Sem Contato */}
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#fef2f2', color: '#ef4444', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <X size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon bad">
+            <X size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Sem Contato</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{visitors.filter(v => v.followup_status === 'denied').length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Sem Contato</p>
+            <h2 className="mbr-stat-val">{visitors.filter(v => v.followup_status === 'denied').length}</h2>
           </div>
         </div>
 
         {/* Confirmados */}
-        <div className="card" style={{ padding: '1.25rem 1.75rem', borderRadius: '24px', display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-          <div style={{ background: '#f0fdf4', color: '#16a34a', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <CheckCircle size={28} />
+        <div className="mbr-stat">
+          <div className="mbr-stat-icon ok">
+            <CheckCircle size={24} />
           </div>
-          <div>
-            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Confirmados</p>
-            <h2 style={{ margin: 0, fontSize: '2.25rem', fontWeight: 800, color: '#1e293b' }}>{visitors.filter(v => v.followup_status === 'confirmed').length}</h2>
+          <div className="mbr-stat-text">
+            <p className="mbr-stat-label">Confirmados</p>
+            <h2 className="mbr-stat-val">{visitors.filter(v => v.followup_status === 'confirmed').length}</h2>
           </div>
         </div>
       </div>
 
-      <div className="card flex-card">
-        <div className="flex justify-between items-center mb-6 gap-4 flex-wrap">
-          <h3 className="text-xl">Novas Inscrições ({filteredVisitors.length})</h3>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
+      <div className="card mbr-card">
+        <div className="mbr-card-head vis-card-head">
+          <div className="vis-title-row">
+            <h3 className="mbr-card-title">Novas Inscrições <span className="mbr-count">{filteredVisitors.length}</span></h3>
+            {urlFilterActive && (
+              <div className="vis-urlfilter">
+                <span className="vis-urlfilter-chip">
+                  <Shield size={14} />
+                  <span className="vis-urlfilter-text">
+                    {urlNoCoordinator ? <strong>Sem coordenador</strong> : <>Coordenador: <strong>{urlCoordinatorName}</strong></>}
+                  </span>
+                  <span className="vis-urlfilter-count">
+                    {filteredVisitors.length} {filteredVisitors.length === 1 ? 'visitante' : 'visitantes'}
+                  </span>
+                  <button type="button" onClick={clearUrlFilter} title="Tirar este filtro" aria-label="Tirar este filtro">
+                    <X size={14} />
+                  </button>
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="vis-filters">
             {/* Status (Fila de Espera, Pendentes, etc) */}
             <div style={{ minWidth: '180px' }}>
               <Dropdown
@@ -775,23 +926,21 @@ const Visitors = () => {
             </div>
 
             {/* Pesquisa */}
-            <div style={{ position: 'relative', maxWidth: '280px', width: '100%' }}>
-              <Search size={18} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <div className="mbr-search">
+              <Search size={18} />
               <input
                 type="text"
-                className="form-input"
                 placeholder="Pesquisar visitante..."
                 value={visitorSearch}
                 onChange={(e) => setVisitorSearch(e.target.value)}
-                style={{ width: '100%', paddingLeft: '2.5rem', borderRadius: '12px', border: '2px solid #e2e8f0', padding: '0.6rem 1rem 0.6rem 2.5rem', outline: 'none' }}
               />
             </div>
           </div>
         </div>
 
         {filteredVisitors.length > 0 ? (
-          <div className="scroll-area">
-            <table className="table">
+          <div className="mbr-scroll custom-scrollbar">
+            <table className="table mbr-table vis-table">
               <thead>
                 <tr>
                   <th>Nome</th>
@@ -808,70 +957,57 @@ const Visitors = () => {
               <tbody>
                 {filteredVisitors.map((v) => (
                   <tr key={v.id}>
-                    <td className="font-bold">{v.name}</td>
+                    <td className="mbr-name">{v.name}</td>
                     <td>{v.maritalStatus || '—'}</td>
-                    <td>{v.age ? `${v.age} anos` : '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{v.age ? `${v.age} anos` : '—'}</td>
                     <td>
-                      <div className="flex items-center gap-2">
-                        <Phone size={14} className="text-muted" />
+                      <div className="mbr-cell">
+                        <Phone size={14} className="mbr-muted" />
                         {v.phone || '—'}
                       </div>
                     </td>
                     <td>
-                      <div className="flex items-center gap-2">
-                        <MapPin size={14} className="text-muted" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <MapPin size={14} className="mbr-muted" style={{ flexShrink: 0 }} />
                         {v.neighborhood || '—'}
                       </div>
                     </td>
                     <td>
                       {v.assigned_leader_id ? (
-                        <div className="flex items-center gap-2">
-                          <Shield size={14} className="text-blue-500" />
-                          <span className="font-medium">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <Shield size={14} className="mbr-muted" style={{ flexShrink: 0 }} />
+                          <span style={{ fontWeight: 500, color: '#ffffff' }}>
                             {leaders.find(l => l.id === v.assigned_leader_id)?.name || 'Coordenador removido'}
                           </span>
                         </div>
                       ) : (
-                        <div style={{ 
-                          display: 'inline-flex', 
-                          alignItems: 'center', 
-                          gap: '0.4rem', 
-                          padding: '0.25rem 0.6rem', 
-                          background: 'var(--primary-light)', 
-                          color: 'var(--primary)', 
-                          borderRadius: '8px', 
-                          fontSize: '0.75rem', 
-                          fontWeight: '700',
-                          border: '1px solid var(--border-color)'
-                        }}>
+                        <div className="vis-pill queue">
                           <AlertCircle size={12} /> Fila de Espera
                         </div>
                       )}
                     </td>
-                    <td>
-                      <div className="flex items-center gap-2 text-sm text-muted">
-                        {new Date(v.createdAt).toLocaleDateString('pt-BR')}
-                      </div>
+                    <td className="mbr-muted" style={{ whiteSpace: 'nowrap' }}>
+                      {new Date(v.createdAt).toLocaleDateString('pt-BR')}
                     </td>
                     <td>
                       {v.followup_status === 'confirmed' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.75rem', background: '#ecfdf5', color: '#059669', borderRadius: '8px', fontSize: '0.75rem', fontWeight: '800', border: '1px solid #d1fae5', whiteSpace: 'nowrap', width: 'fit-content' }}>
+                        <div className="vis-pill ok">
                           <CheckCircle size={12} /> Confirmado
                         </div>
                       )}
                       {v.followup_status === 'denied' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.75rem', background: '#fef2f2', color: '#dc2626', borderRadius: '8px', fontSize: '0.75rem', fontWeight: '800', border: '1px solid #fee2e2', whiteSpace: 'nowrap', width: 'fit-content' }}>
+                        <div className="vis-pill bad">
                           <AlertCircle size={12} /> Sem Contato
                         </div>
                       )}
                       {(!v.followup_status || v.followup_status === 'pending') && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.3rem 0.75rem', background: '#f8fafc', color: '#64748b', borderRadius: '8px', fontSize: '0.75rem', fontWeight: '700', border: '1px solid #e2e8f0', whiteSpace: 'nowrap', width: 'fit-content' }}>
+                        <div className="vis-pill wait">
                           <Clock size={12} /> Pendente
                         </div>
                       )}
                     </td>
                     <td>
-                      <div className="flex gap-3 items-center">
+                      <div className="vis-row-actions">
                         <button 
                           onClick={() => handlePromoteClick(v)} 
                           className="btn-action-text" 
@@ -893,7 +1029,7 @@ const Visitors = () => {
             </table>
           </div>
         ) : (
-          <div className="p-12 text-center text-muted">
+          <div className="mbr-empty">
             {visitorSearch ? 'Nenhum visitante encontrado para esta busca.' : 'Nenhum visitante cadastrado no momento.'}
           </div>
         )}
@@ -920,16 +1056,18 @@ const Visitors = () => {
       )}
 
       {showDeleteModal && ReactDOM.createPortal(
-        <div className="modal-overlay" style={{ backdropFilter: 'blur(4px)', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 9999 }}>
-          <div className="card animate-scale-up" style={{ maxWidth: '400px', width: '90%', textAlign: 'center', padding: '2rem' }}>
-            <div style={{ width: '64px', height: '64px', background: '#fee2e2', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
-              <Trash2 size={32} color="#ef4444" />
+        <div className="mbr-overlay">
+          <div className="mbr-modal animate-scale-up" style={{ maxWidth: '400px' }}>
+            <div className="mbr-confirm">
+              <div className="mbr-confirm-icon">
+                <Trash2 size={28} />
+              </div>
+              <h3>Excluir Visitante?</h3>
+              <p>Tem certeza que deseja excluir <strong>{visitorToDelete?.name}</strong>? Esta ação não pode ser desfeita.</p>
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '800', marginBottom: '0.5rem' }}>Excluir Visitante?</h3>
-            <p className="text-muted" style={{ marginBottom: '1.5rem' }}>Tem certeza que deseja excluir *{visitorToDelete?.name}*? Esta ação não pode ser desfeita.</p>
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button onClick={() => setShowDeleteModal(false)} style={{ flex: 1, padding: '0.75rem', borderRadius: '12px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer' }}>Cancelar</button>
-              <button onClick={confirmDelete} style={{ flex: 1, padding: '0.75rem', borderRadius: '12px', border: 'none', background: '#ef4444', color: 'white', fontWeight: '700', cursor: 'pointer' }}>Excluir</button>
+            <div className="mbr-modal-foot">
+              <button type="button" onClick={() => setShowDeleteModal(false)} className="mbr-btn mbr-btn-ghost">Cancelar</button>
+              <button type="button" onClick={confirmDelete} className="mbr-btn mbr-btn-danger">Excluir</button>
             </div>
           </div>
         </div>,
@@ -937,16 +1075,18 @@ const Visitors = () => {
       )}
 
       {showPromoteModal && ReactDOM.createPortal(
-        <div className="modal-overlay" style={{ backdropFilter: 'blur(4px)', backgroundColor: 'rgba(0,0,0,0.4)', zIndex: 9999 }}>
-          <div className="card animate-scale-up" style={{ maxWidth: '450px', width: '90%', textAlign: 'center', padding: '2.5rem' }}>
-            <div style={{ width: '80px', height: '80px', background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', boxShadow: '0 10px 20px rgba(99,102,241,0.3)' }}>
-              <CheckCircle size={40} color="white" />
+        <div className="mbr-overlay">
+          <div className="mbr-modal animate-scale-up" style={{ maxWidth: '440px' }}>
+            <div className="mbr-confirm" style={{ padding: '2.25rem 1.75rem 1.5rem' }}>
+              <div className="vis-promote-icon">
+                <CheckCircle size={36} />
+              </div>
+              <h3 style={{ fontSize: '1.4rem' }}>Efetivar Novo Membro!</h3>
+              <p style={{ fontSize: '1rem' }}>Você está prestes a converter o visitante <strong>{visitorToPromote?.name}</strong> em um membro oficial da igreja. Deseja prosseguir?</p>
             </div>
-            <h3 style={{ fontSize: '1.5rem', fontWeight: '900', marginBottom: '0.75rem', background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Efetivar Novo Membro!</h3>
-            <p className="text-muted" style={{ marginBottom: '2rem', fontSize: '1.1rem', lineHeight: '1.6' }}>Você está prestes a converter o visitante *{visitorToPromote?.name}* em um membro oficial da igreja. Deseja prosseguir?</p>
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button onClick={() => setShowPromoteModal(false)} style={{ flex: 1, padding: '1rem', borderRadius: '16px', border: '2px solid #e2e8f0', background: 'white', fontWeight: '700', color: 'var(--text-muted)', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.borderColor='#cbd5e1'} onMouseLeave={e=>e.currentTarget.style.borderColor='#e2e8f0'}>Ainda não</button>
-              <button onClick={confirmPromote} style={{ flex: 1, padding: '1rem', borderRadius: '16px', border: 'none', background: 'var(--primary)', color: 'white', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 12px rgba(99,102,241,0.25)', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.transform='translateY(-2px)'} onMouseLeave={e=>e.currentTarget.style.transform='translateY(0)'}>Sim, Efetivar!</button>
+            <div className="mbr-modal-foot">
+              <button type="button" onClick={() => setShowPromoteModal(false)} className="mbr-btn mbr-btn-ghost">Ainda não</button>
+              <button type="button" onClick={confirmPromote} className="mbr-btn mbr-btn-primary">Sim, Efetivar!</button>
             </div>
           </div>
         </div>,

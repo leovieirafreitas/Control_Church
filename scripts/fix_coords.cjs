@@ -1,7 +1,13 @@
 const https = require('https');
 const fs = require('fs');
 
-const API_KEY = 'AIzaSyAuIuAjS-p0SoRcKvVQm50TKEnJ6-QmoY8';
+// A chave do Google NÃO fica mais no código. Rode assim:
+//   GOOGLE_MAPS_API_KEY=... node scripts/fix_coords.cjs
+const API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+if (!API_KEY) {
+  console.error('Falta a variável de ambiente GOOGLE_MAPS_API_KEY. Exemplo: GOOGLE_MAPS_API_KEY=... node scripts/fix_coords.cjs');
+  process.exit(1);
+}
 const COORDS_FILE = 'src/utils/neighborhoodCoords.json';
 
 // Coordenada genérica que o Google retorna para "Manaus" quando não acha o local exato

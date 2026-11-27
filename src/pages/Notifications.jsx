@@ -1,18 +1,132 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useChurch } from '../context/ChurchContext';
 import { supabase } from '../lib/supabase';
-import { Bell, Send, CheckCircle, AlertCircle, Loader2, Calendar, ChevronDown, Search, X, Users, Clock, RefreshCw, UserCheck, Radio, Upload, Smartphone, MessageSquare, Settings, Zap, Save } from 'lucide-react';
+import { Bell, Send, CheckCircle, AlertCircle, Loader2, Calendar, ChevronDown, Search, X, Users, Clock, RefreshCw, UserCheck, Radio, Upload, MessageSquare, Zap, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { callWhatsApp } from '../utils/whatsapp';
 
-const EDGE_FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/bulk-notify`;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Envio em massa pela função 'whatsapp' (o navegador não fala mais direto com a bulk-notify):
+//   bulk_start  -> começa (o servidor repassa para a bulk-notify, que usa a chave guardada no servidor)
+//   bulk_status -> andamento { status, total, sent, failed, ... }
+//   bulk_cancel -> cancela
+// Devolve o JSON da resposta ou lança erro com a mensagem do servidor.
+const callBulk = async (action, params = {}) => {
+  const { data, error } = await supabase.functions.invoke('whatsapp', { body: { action, ...params } });
+  if (error) {
+    let details = null;
+    try { details = await error.context?.json(); } catch { details = null; }
+    const err = new Error(details?.error || details?.message || details?.msg || 'Falha na comunicação com o servidor');
+    err.status = error.context?.status || 0;
+    throw err;
+  }
+  return data;
+};
+
+// ── Registro dos envios de hoje (tabela whatsapp_envios; só o servidor grava) ──
+
+// Meia-noite de hoje no horário de Manaus (UTC-4, sem horário de verão), em ISO
+const manausMidnightISO = () => {
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Manaus' }); // AAAA-MM-DD
+  return new Date(`${day}T00:00:00-04:00`).toISOString();
+};
+
+const formatManausTime = (iso) => new Date(iso).toLocaleTimeString('pt-BR', {
+  timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit', hour12: false
+});
+
+// Registros de hoje (mais novo primeiro) -> Map(volunteer_id -> { status, at, modelo }).
+// 'enviado' vale mais que 'falhou' (falhou e depois foi = enviado); 'pulado' não conta.
+const summarizeSends = (rows) => {
+  const map = new Map();
+  for (const r of rows) {
+    if (!r.volunteer_id || (r.status !== 'enviado' && r.status !== 'falhou')) continue;
+    const prev = map.get(r.volunteer_id);
+    if (!prev || (prev.status !== 'enviado' && r.status === 'enviado')) {
+      map.set(r.volunteer_id, { status: r.status, at: r.enviado_em, modelo: r.modelo });
+    }
+  }
+  return map;
+};
+
+// Visual do site da igreja nas telas do WhatsApp (escuro, destaque em branco).
+// Classes com prefixo wa- só existem nestas telas.
+const WA_PAGE_CSS = `
+.wa-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; flex-shrink: 0;
+  background: #141414; padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid #2e2e2e; }
+.wa-head-title { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.wa-head-icon { width: 48px; height: 48px; border-radius: 12px; background: #262626; color: #ffffff;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.wa-head h2 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; color: #ffffff; line-height: 1.2; }
+.wa-head p { margin: 0.15rem 0 0; font-size: 0.82rem; color: #a3a3a3; }
+.wa-tabs { display: flex; background: #0a0a0a; padding: 0.3rem; border-radius: 12px; gap: 0.25rem; border: 1px solid #2e2e2e; max-width: 100%; }
+.wa-tab { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1.1rem; border-radius: 9px;
+  border: none; background: transparent; color: #a3a3a3; font-family: inherit; font-size: 0.88rem; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
+.wa-tab:hover { color: #ffffff; }
+.wa-tab.active { background: #262626; color: #ffffff; }
+.wa-input { background: #0a0a0a; border: 1px solid #2e2e2e; color: #ffffff; border-radius: 12px; outline: none;
+  font-family: inherit; transition: border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+.wa-input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.wa-input::placeholder { color: #6b6b6b; }
+.wa-search { display: flex; align-items: center; gap: 0.6rem; background: #0a0a0a; border: 1px solid #2e2e2e; border-radius: 12px;
+  padding: 0.5rem 0.9rem; color: #a3a3a3; transition: border-color 0.2s, box-shadow 0.2s; box-sizing: border-box; }
+.wa-search:focus-within { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.wa-search input { border: none; background: transparent; outline: none; color: #ffffff; width: 100%; min-width: 0; font-size: 0.9rem; padding: 0; font-family: inherit; }
+.wa-search input::placeholder { color: #6b6b6b; }
+.wa-btn-2 { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; background: #1c1c1c; border: 1px solid #2e2e2e;
+  color: #ffffff; border-radius: 12px; font-family: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 0.2s; }
+.wa-btn-2:hover:not(:disabled) { background: #262626; }
+.wa-btn-2:disabled { opacity: 0.6; cursor: default; }
+.wa-tpl { display: flex; flex: 1; min-height: 0; border: 1px solid #2e2e2e; border-radius: 16px; overflow: hidden; background: #141414; }
+.wa-tpl-side { width: 280px; flex-shrink: 0; border-right: 1px solid #262626; background: #141414; display: flex; flex-direction: column; }
+.wa-tpl-item { width: 100%; border: none; border-radius: 12px; text-align: left; margin-bottom: 0.3rem; cursor: pointer; font-family: inherit;
+  background: transparent; color: #d4d4d4; transition: background-color 0.2s, color 0.2s; }
+.wa-tpl-item:hover { background: #1c1c1c; color: #ffffff; }
+.wa-tpl-item.active { background: #262626; color: #ffffff; }
+.wa-tpl-editor { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 2rem; background: #141414; overflow-y: auto; }
+.wa-preview { background: #1c1c1c; padding: 1.25rem 1.5rem; border-radius: 14px; border: 1px dashed #404040; }
+.wa-preview-title { font-weight: 700; font-size: 0.75rem; color: #a3a3a3; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+@media (min-width: 769px) { .wa-show-sm { display: none !important; } }
+@media (max-width: 768px) {
+  .wa-head { padding: 1rem; }
+  .wa-head-icon { width: 40px; height: 40px; }
+  .wa-head h2 { font-size: 1.15rem; }
+  .wa-tabs { width: 100%; flex-wrap: wrap; }
+  .wa-tab { flex: 1 1 auto; padding: 0.55rem 0.5rem; font-size: 0.8rem; }
+  .wa-tpl { flex-direction: column; }
+  .wa-tpl-side { width: 100%; border-right: none; border-bottom: 1px solid #262626; }
+  .wa-tpl-list { max-height: 260px; }
+  .wa-tpl-editor { padding: 1rem; overflow: visible; }
+  .wa-hide-sm { display: none !important; }
+  .wa-bar { padding: 1rem !important; }
+}
+@media (max-width: 420px) { .wa-tab svg { display: none; } }
+`;
+
+// Selo "✓ Enviado hoje às HH:mm" (verde) ou "Falhou às HH:mm" (vermelho), cores para fundo escuro
+const SendBadge = ({ info, title }) => {
+  if (!info) return null;
+  const ok = info.status === 'enviado';
+  return (
+    <span
+      title={title}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '0.25rem', padding: '0.15rem 0.55rem', borderRadius: '999px',
+        fontSize: '0.7rem', fontWeight: 700, whiteSpace: 'nowrap', width: 'fit-content',
+        background: ok ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)', color: ok ? '#86efac' : '#fca5a5'
+      }}
+    >
+      {ok ? `✓ Enviado hoje às ${formatManausTime(info.at)}` : `Falhou às ${formatManausTime(info.at)}`}
+    </span>
+  );
+};
 
 const Notifications = ({ defaultTab = 'pending' }) => {
-  const navigate = useNavigate();
   const { volunteers, tithes, departments, templates, setTemplates, saveTemplateToDb } = useApp();
   const { activeChurch } = useChurch();
+  const churchId = activeChurch?.id;
   const now = new Date();
 
   const [activeTab, setActiveTab] = useState(defaultTab); // 'pending' | 'mass' | 'templates'
@@ -27,14 +141,11 @@ const Notifications = ({ defaultTab = 'pending' }) => {
   const [sendingId, setSendingId] = useState(null);
   const [status, setStatus] = useState({}); // { [volId]: 'success' | 'error' }
 
-  // WhatsApp Connection States
+  // WhatsApp: a instância vem de church_settings.evolution_instance; a chave fica só no servidor.
+  // A conexão (QR Code, desconectar) fica na página WhatsApp › Configurações (/whatsapp).
   const [evolutionInstance, setEvolutionInstance] = useState('');
-  const [evolutionApiKey, setEvolutionApiKey] = useState('');
-  const [connectionStatus, setConnectionStatus] = useState('disconnected'); // 'checking' | 'open' | 'disconnected'
-  const [qrCode, setQrCode] = useState(null);
-  const [loadingConn, setLoadingConn] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState('checking'); // 'checking' | 'open' | 'close' | 'missing'
   const [showConnModal, setShowConnModal] = useState(false);
-  const [churchSettings, setChurchSettings] = useState({ cnpj: '', pix_key: '' });
 
   // Bulk Send States (agora via Edge Function)
   const [isBulkSending, setIsBulkSending] = useState(false);
@@ -45,6 +156,8 @@ const Notifications = ({ defaultTab = 'pending' }) => {
   const [searchMassVolunteer, setSearchMassVolunteer] = useState('');
   const [sendInterval, setSendInterval] = useState(5); // Segundos entre mensagens
   const [currentJobId, setCurrentJobId] = useState(null);
+  // Envios de hoje desta igreja (para saber onde parou ao atualizar a página)
+  const [todaySends, setTodaySends] = useState({ churchId: null, rows: [], error: false });
   const pollingRef = useRef(null);
   const stopSignal = useRef(false);
 
@@ -63,56 +176,16 @@ const Notifications = ({ defaultTab = 'pending' }) => {
     }
   };
 
-  const handleSaveConnection = async (instance, apiKey) => {
-    if (!activeChurch?.id) return;
-    try {
-      const { error } = await supabase.from('church_settings').upsert({
-        church_id: activeChurch.id,
-        evolution_instance: instance,
-        evolution_apikey: apiKey,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'church_id' });
-
-      if (error) throw error;
-      showToast('Configurações de conexão salvas!', 'success');
-    } catch (e) {
-      console.error('Erro ao salvar config de conexão:', e);
-      showToast('Erro ao salvar configurações.', 'error');
-    }
-  };
-
-  const handleSaveConfig = async (field, value) => {
-    if (!activeChurch?.id) return;
-    try {
-      const { error } = await supabase.from('church_settings').upsert({
-        church_id: activeChurch.id,
-        [field]: value,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'church_id' });
-
-      if (error) throw error;
-      showToast('Configuração salva!', 'success');
-    } catch (e) {
-      console.error(`Erro ao salvar ${field}:`, e);
-      showToast('Erro ao salvar configuração.', 'error');
-    }
-  };
-
   const fetchSettings = async () => {
     if (!activeChurch?.id) return;
     try {
-      const { data: list } = await supabase.from('church_settings').select('*').eq('church_id', activeChurch.id).limit(1);
-      
+      // Colunas explícitas: a chave da Evolution nunca é lida pelo navegador
+      const { data: list } = await supabase.from('church_settings').select('evolution_instance').eq('church_id', activeChurch.id).limit(1);
+
       let instance = '';
-      let apiKey = '';
 
       if (list?.[0]?.evolution_instance) {
         instance = list[0].evolution_instance;
-        apiKey = list[0].evolution_apikey || '';
-        setChurchSettings({
-          cnpj: list[0].cnpj || '',
-          pix_key: list[0].pix_key || ''
-        });
       } else {
         const churchSlug = activeChurch?.name
           ? activeChurch.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, '_').replace(/__+/g, '_')
@@ -121,13 +194,41 @@ const Notifications = ({ defaultTab = 'pending' }) => {
       }
 
       setEvolutionInstance(instance);
-      setEvolutionApiKey(apiKey);
     } catch (e) { console.error('Erro ao buscar configurações:', e); }
   };
 
   useEffect(() => {
     fetchSettings();
   }, [activeChurch?.id]);
+
+  // Lê os envios de hoje (meia-noite de Manaus em diante) da igreja ativa
+  const fetchTodaySends = useCallback(async () => {
+    if (!churchId) return;
+    const { data, error } = await supabase
+      .from('whatsapp_envios')
+      .select('volunteer_id, modelo, status, enviado_em')
+      .eq('church_id', churchId)
+      .gte('enviado_em', manausMidnightISO())
+      .order('enviado_em', { ascending: false });
+    if (error) {
+      console.error('Erro ao ler os envios de hoje:', error);
+      setTodaySends(prev => ({ churchId, rows: prev.churchId === churchId ? prev.rows : [], error: true }));
+      return;
+    }
+    setTodaySends({ churchId, rows: data || [], error: false });
+  }, [churchId]);
+
+  // Ao abrir a Lista ou o Envio em Massa
+  useEffect(() => {
+    if (activeTab === 'mass' || activeTab === 'pending') fetchTodaySends();
+  }, [activeTab, fetchTodaySends]);
+
+  // Enquanto um envio em massa estiver rodando: atualiza a cada 10 s
+  useEffect(() => {
+    if (!isBulkSending) return undefined;
+    const timer = setInterval(() => fetchTodaySends(), 10000);
+    return () => clearInterval(timer);
+  }, [isBulkSending, fetchTodaySends]);
 
 
   const updateTemplateText = (id, newText) => {
@@ -178,6 +279,25 @@ const Notifications = ({ defaultTab = 'pending' }) => {
     return !hasTithed;
   });
 
+  // Situação de hoje: por voluntário (qualquer modelo) e só com o modelo escolhido
+  const sendRows = todaySends.churchId === churchId ? todaySends.rows : [];
+  const sendsByVolunteer = summarizeSends(sendRows);
+  const sendsForTemplate = summarizeSends(sendRows.filter(r => r.modelo === currentTemplate?.id));
+  const sentTodayWithTemplate = (id) => sendsForTemplate.get(id)?.status === 'enviado';
+  const templateName = (id) => templates.find(t => t.id === id)?.name || id;
+
+  // Envio em Massa: quem tem contato, quem já recebeu este modelo hoje e quem falta
+  const massAudience = activeTab === 'mass' ? pendingVolunteers.filter(v => v.contact) : [];
+  const massMissing = massAudience.filter(v => !sentTodayWithTemplate(v.id));
+  const massSentCount = massAudience.length - massMissing.length;
+  const massFailedCount = massMissing.filter(v => sendsForTemplate.get(v.id)?.status === 'falhou').length;
+  const massVisible = massAudience.filter(v => v.name.toLowerCase().includes(searchMassVolunteer.toLowerCase()));
+  const massVisibleMissingIds = massVisible.filter(v => !sentTodayWithTemplate(v.id)).map(v => v.id);
+  const selectedIdSet = new Set(selectedVolIds);
+  // Quem já recebeu este modelo hoje nunca entra na seleção (o servidor também pula)
+  const massToSend = massMissing.filter(v => selectedIdSet.has(v.id));
+  const selectButtonStyle = { padding: '0.5rem 0.9rem', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 700, cursor: isBulkSending ? 'default' : 'pointer', opacity: isBulkSending ? 0.6 : 1 };
+
   const formatMessage = (templateText, volunteer) => {
     const monthName = months.find(m => m.value === filterMonth)?.label;
     const volDepts = volunteer.departmentIds?.map(id => departments.find(d => d.id === id)?.name).filter(Boolean).join(', ') || 'Nenhum';
@@ -220,20 +340,15 @@ const Notifications = ({ defaultTab = 'pending' }) => {
     const message = formatMessage(currentTemplate.text, volunteer);
 
     try {
-      const currentApiKey = evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY;
-      console.log(`[WhatsApp] Tentando enviar mensagem via ${evolutionInstance}. Key inicia com: ${currentApiKey?.substring(0,4)}...`);
-      
-      const response = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/message/sendText/${evolutionInstance}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': currentApiKey,
-          'Authorization': `Bearer ${currentApiKey}`
-        },
-        body: JSON.stringify({
-          number: formattedNumber,
-          text: message
-        })
+      // Envio pelo servidor (função 'whatsapp'): a chave da Evolution não fica no navegador
+      const response = await callWhatsApp('send_text', {
+        instance: evolutionInstance,
+        number: formattedNumber,
+        text: message,
+        // Para o envio ficar registrado em whatsapp_envios
+        volunteer_id: volunteer.id,
+        modelo: currentTemplate.id,
+        church_id: churchId
       });
 
       if (response.ok) {
@@ -248,6 +363,7 @@ const Notifications = ({ defaultTab = 'pending' }) => {
       setStatus(prev => ({ ...prev, [volunteer.id]: 'error' }));
       return false;
     } finally {
+      fetchTodaySends();
       if (!isBulkSending) {
         setSendingId(null);
         setTimeout(() => {
@@ -262,9 +378,9 @@ const Notifications = ({ defaultTab = 'pending' }) => {
   };
 
   const startBulkSend = async () => {
-    const toSend = pendingVolunteers.filter(v => v.contact && selectedVolIds.includes(v.id));
+    const toSend = massToSend;
     if (toSend.length === 0) {
-      showToast('Selecione ao menos um voluntário com contato cadastrado.', 'error');
+      showToast('Selecione ao menos um voluntário que ainda não recebeu este modelo hoje.', 'error');
       return;
     }
 
@@ -297,31 +413,25 @@ const Notifications = ({ defaultTab = 'pending' }) => {
         };
       });
 
-      const response = await fetch(EDGE_FUNCTION_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        },
-        body: JSON.stringify({
-          volunteers: volunteersPayload,
-          filterMonth,
-          filterYear,
-          sendInterval,
-          evolution_instance: evolutionInstance,
-          evolution_apikey: evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY,
-          evolution_base_url: import.meta.env.VITE_EVOLUTION_API_URL,
-          instance: evolutionInstance,
-          apikey: evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY,
-          baseUrl: import.meta.env.VITE_EVOLUTION_API_URL,
-          template_text: currentTemplate.text
-        })
+      // Começa pelo servidor (função 'whatsapp', ação 'bulk_start'): ela repassa a lista e o nome
+      // da instância para a função bulk-notify, que usa a chave do WhatsApp guardada no servidor.
+      // A chave não passa pelo navegador nem fica salva no job.
+      const data = await callBulk('bulk_start', {
+        volunteers: volunteersPayload,
+        filterMonth,
+        filterYear,
+        sendInterval,
+        evolution_instance: evolutionInstance,
+        instance: evolutionInstance,
+        template_text: currentTemplate.text,
+        // Registro em whatsapp_envios: quem já recebeu este modelo hoje é pulado pelo servidor
+        template_id: currentTemplate.id,
+        church_id: churchId,
+        skip_already_sent: true
       });
 
-      const data = await response.json();
-
-      if (!response.ok || !data.jobId) {
-        throw new Error(data.error || 'Falha ao iniciar o job de envio');
+      if (!data?.jobId) {
+        throw new Error(data?.error || 'Falha ao iniciar o job de envio');
       }
 
       setCurrentJobId(data.jobId);
@@ -340,10 +450,11 @@ const Notifications = ({ defaultTab = 'pending' }) => {
 
     pollingRef.current = setInterval(async () => {
       try {
-        const res = await fetch(`${EDGE_FUNCTION_URL}?jobId=${jobId}`, {
-          headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
-        });
-        const job = await res.json();
+        const job = await callBulk('bulk_status', { jobId });
+        if (!job || typeof job.sent !== 'number') {
+          console.error('Erro no polling: resposta inesperada', job);
+          return;
+        }
 
         setBulkProgress(job.sent + job.failed);
         setBulkFailed(job.failed);
@@ -355,6 +466,7 @@ const Notifications = ({ defaultTab = 'pending' }) => {
           setIsBulkSending(false);
           setCurrentJobId(null);
           setSelectedVolIds([]);
+          fetchTodaySends(); // atualiza os selos de "Enviado hoje"
 
           if (job.status === 'completed') {
             showToast(`Envio concluído! ${job.sent} enviados, ${job.failed} falhas.`, 'success');
@@ -373,218 +485,59 @@ const Notifications = ({ defaultTab = 'pending' }) => {
   const handleBulkCancel = async () => {
     if (!currentJobId) return;
     try {
-      await fetch(`${EDGE_FUNCTION_URL}?jobId=${currentJobId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
-      });
+      await callBulk('bulk_cancel', { jobId: currentJobId });
       showToast('Solicitação de cancelamento enviada...', 'success');
     } catch (err) {
       showToast('Erro ao cancelar.', 'error');
     }
   };
 
-  const checkConnection = async (showModalIfDisconnected = false) => {
-    if (!evolutionInstance) return;
-    try {
-      const currentApiKey = evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY;
-      const response = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/connectionState/${evolutionInstance}`, {
-        headers: { 
-          'apikey': currentApiKey,
-          'Authorization': `Bearer ${currentApiKey}`
-        }
-      });
-      
-      if (response.status === 401) {
-        console.error(`[WhatsApp] Erro 401 em checkConnection (${evolutionInstance}). Verifique se a API Key (${currentApiKey?.substring(0,4)}...) está correta.`);
-      }
-
-      if (response.status === 404) {
-        setConnectionStatus('disconnected');
-        if (showModalIfDisconnected) {
-          setShowConnModal(true);
-          getQRCode();
-        }
-        return;
-      }
-
-      const data = await response.json();
-      const state = data?.instance?.state === 'open' ? 'open' : 'disconnected';
+  // Ao abrir a página, confere uma vez (sem mostrar nada) se o WhatsApp da igreja está conectado.
+  // Se estiver desconectado, ou se a conexão não existir no servidor, mostra um aviso.
+  useEffect(() => {
+    if (!evolutionInstance) return undefined;
+    let alive = true;
+    callWhatsApp('connection_state', { instance: evolutionInstance }).then((response) => {
+      if (!alive || response.error) return; // sessão expirada / servidor fora: não avisa nada
+      let state = null;
+      if (response.ok) state = response.data?.instance?.state === 'open' ? 'open' : (response.data?.instance?.state === 'close' ? 'close' : null);
+      else if (response.status === 404) state = 'missing';
+      if (!state) return;
       setConnectionStatus(state);
-
-      if (state === 'disconnected' && showModalIfDisconnected) {
-        setShowConnModal(true);
-        getQRCode();
-      }
-    } catch (error) {
-      console.error('Erro ao verificar conexão:', error);
-      setConnectionStatus('disconnected');
-    }
-  };
-
-  const getQRCode = async () => {
-    if (!evolutionInstance) {
-      showToast('Informe o nome da instância.', 'warning');
-      return;
-    }
-    setLoadingConn(true);
-    setQrCode(null);
-    try {
-      const currentApiKey = evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY;
-      console.log(`[WhatsApp] Iniciando conexão para ${evolutionInstance}. Usando chave iniciada em: ${currentApiKey?.substring(0,4)}...`);
-      
-      // Salva as configurações antes de tentar conectar
-      await handleSaveConnection(evolutionInstance, evolutionApiKey);
-
-      const response = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/connect/${evolutionInstance}`, {
-        headers: { 
-          'apikey': currentApiKey,
-          'Authorization': `Bearer ${currentApiKey}`
-        }
-      });
-      
-      if (response.status === 401) {
-        console.error(`[WhatsApp] Erro 401 em connect (${evolutionInstance}). API Key falhou.`);
-        showToast('Erro de Autenticação (401). Verifique a API Key.', 'error');
-        setLoadingConn(false);
-        return;
-      }
-
-      if (response.status === 404) {
-        // Tenta criar se não existir
-        console.log(`[WhatsApp] Instância ${evolutionInstance} não encontrada. Tentando criar...`);
-        const createRes = await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/create`, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'apikey': currentApiKey,
-            'Authorization': `Bearer ${currentApiKey}`
-          },
-          body: JSON.stringify({ instanceName: evolutionInstance, qrcode: true })
-        });
-
-        if (createRes.status === 401) {
-          showToast('API Key inválida para criar instâncias.', 'error');
-          return;
-        }
-
-        setTimeout(() => getQRCode(), 2000);
-        return;
-      }
-
-      const data = await response.json();
-      if (data.base64) {
-        setQrCode(data.base64);
-      }
-    } catch (error) {
-      console.error('Erro ao obter QR Code:', error);
-      showToast('Falha na comunicação com a API.', 'error');
-    } finally {
-      setLoadingConn(false);
-    }
-  };
-
-  const reiniciarConexao = async () => {
-    if (!evolutionInstance) return;
-    setConfirmModal({
-      visible: true,
-      message: 'Isso irá desconectar o WhatsApp e limpar todos os dados da sessão atual. Deseja continuar?',
-      onConfirm: async () => {
-        setConfirmModal({ visible: false, message: '', onConfirm: null });
-        setLoadingConn(true);
-        try {
-          const currentApiKey = evolutionApiKey || import.meta.env.VITE_EVOLUTION_API_KEY;
-          // Tenta fazer logout e deletar a instância para um reset total
-          await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/logout/${evolutionInstance}`, {
-            method: 'DELETE',
-            headers: { 
-              'apikey': currentApiKey,
-              'Authorization': `Bearer ${currentApiKey}`
-            }
-          }).catch(() => {});
-
-          await fetch(`${import.meta.env.VITE_EVOLUTION_API_URL}/instance/delete/${evolutionInstance}`, {
-            method: 'DELETE',
-            headers: { 
-              'apikey': currentApiKey,
-              'Authorization': `Bearer ${currentApiKey}`
-            }
-          }).catch(() => {});
-
-          setConnectionStatus('disconnected');
-          setQrCode(null);
-          showToast('Sessão reiniciada. Gere um novo QR Code.', 'success');
-          setTimeout(() => getQRCode(), 1000);
-        } catch (error) {
-          console.error('Erro ao reiniciar:', error);
-          showToast('Erro ao reiniciar sessão.', 'error');
-        } finally {
-          setLoadingConn(false);
-        }
-      }
+      if (state !== 'open') setShowConnModal(true);
     });
-  };
-
-  React.useEffect(() => {
-    if (evolutionInstance) {
-      checkConnection(true);
-      const interval = setInterval(() => {
-        checkConnection();
-      }, 10000); // Aumentado para 10s para evitar excesso de requisições
-      return () => clearInterval(interval);
-    }
-  }, [evolutionInstance, evolutionApiKey]);
+    return () => { alive = false; };
+  }, [evolutionInstance]);
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: '1.25rem' }}>
       
-      {/* HEADER PREMIUM */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '1.5rem 2rem', borderRadius: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)', border: '1px solid var(--border-color)', flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div style={{ width: '52px', height: '52px', borderRadius: '14px', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
-            <Bell size={28} />
+      <style>{WA_PAGE_CSS}</style>
+
+      {/* CABEÇALHO */}
+      <div className="wa-head">
+        <div className="wa-head-title">
+          <div className="wa-head-icon">
+            <Bell size={24} />
           </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 900, letterSpacing: '-0.02em' }}>Notificações de Voluntários</h2>
-            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>Gestão de avisos e lembretes via WhatsApp</p>
+          <div style={{ minWidth: 0 }}>
+            <h2>Notificações de Voluntários</h2>
+            <p>Gestão de avisos e lembretes via WhatsApp</p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          {/* WhatsApp Status Button */}
-          <button
-            onClick={() => setShowConnModal(true)}
-            style={{ 
-              padding: '0.6rem 1.25rem', borderRadius: '12px', fontSize: '0.85rem', fontWeight: 700, 
-              display: 'flex', alignItems: 'center', gap: '0.75rem', background: '#f8fafc',
-              border: '1.5px solid var(--border-color)', cursor: 'pointer', transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => e.currentTarget.style.borderColor = 'var(--primary)'}
-            onMouseLeave={e => e.currentTarget.style.borderColor = 'var(--border-color)'}
-          >
-            <Send size={18} className={connectionStatus === 'open' ? 'text-success' : 'text-danger'} />
-            <span>WhatsApp</span>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: connectionStatus === 'open' ? '#22c55e' : (connectionStatus === 'checking' ? '#3b82f6' : '#ef4444'), boxShadow: connectionStatus === 'open' ? '0 0 8px rgba(34,197,94,0.5)' : 'none' }}></div>
-          </button>
-
-          <div style={{ height: '32px', width: '1.5px', background: 'var(--border-color)', margin: '0 0.5rem' }}></div>
-
-          <div style={{ display: 'flex', background: '#f1f5f9', padding: '0.4rem', borderRadius: '16px', gap: '0.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', maxWidth: '100%' }}>
+          <div className="wa-tabs">
             {[
-              { id: 'pending', label: 'Lista', icon: <Clock size={18} /> },
-              { id: 'mass', label: 'Envio em Massa', icon: <Users size={18} /> },
-              { id: 'templates', label: 'Modelos', icon: <MessageSquare size={18} /> },
-              { id: 'settings', label: 'Configurações', icon: <Settings size={18} /> }
+              { id: 'pending', label: 'Lista', icon: <Clock size={16} /> },
+              { id: 'mass', label: 'Envio em Massa', icon: <Users size={16} /> },
+              { id: 'templates', label: 'Modelos', icon: <MessageSquare size={16} /> }
             ].map(tab => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.75rem 1.5rem', borderRadius: '12px', border: 'none',
-                  background: activeTab === tab.id ? 'white' : 'transparent',
-                  color: activeTab === tab.id ? 'var(--primary)' : 'var(--text-muted)',
-                  fontWeight: 600, cursor: 'pointer', transition: '0.2s',
-                  boxShadow: activeTab === tab.id ? '0 4px 12px rgba(0,0,0,0.05)' : 'none'
-                }}
+                className={`wa-tab${activeTab === tab.id ? ' active' : ''}`}
               >
                 {tab.icon} {tab.label}
               </button>
@@ -599,10 +552,10 @@ const Notifications = ({ defaultTab = 'pending' }) => {
 
       {/* Content */}
         {activeTab === 'pending' && (
-          <div className="animate-slide-up card" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, borderRadius: '24px' }}>
-            <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', flexWrap: 'wrap', gap: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
-                <span style={{ fontWeight: 800, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div className="animate-slide-up card" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, borderRadius: '16px' }}>
+            <div className="wa-bar" style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #262626', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#141414', flexWrap: 'wrap', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem 1.5rem', flexWrap: 'wrap', minWidth: 0 }}>
+                <span style={{ fontWeight: 700, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#ffffff' }}>
                   Pendentes em {months.find(m => m.value === filterMonth)?.label}
                   <span className="badge badge-blue" style={{ fontSize: '0.85rem', padding: '0.3rem 0.8rem', borderRadius: '10px' }}>{pendingVolunteers.length}</span>
                 </span>
@@ -611,23 +564,23 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                    {/* Filtro de Mês */}
                    <div style={{ position: 'relative' }}>
                     <button
+                      type="button"
                       onClick={() => setDropdownOpen(dropdownOpen === 'month' ? null : 'month')}
-                      style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', 
-                        background: 'white', border: '1.5px solid var(--border-color)', borderRadius: '12px',
-                        fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer'
-                      }}
+                      className={`ts-select${dropdownOpen === 'month' ? ' open' : ''}`}
+                      style={{ minWidth: '130px' }}
                     >
                       {months.find(m => m.value === filterMonth)?.label}
-                      <ChevronDown size={14} style={{ transform: dropdownOpen === 'month' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
+                      <ChevronDown size={14} />
                     </button>
                     {dropdownOpen === 'month' && (
-                      <div style={{ position: 'absolute', top: '110%', left: 0, width: '160px', background: 'white', border: '1px solid var(--border-color)', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', zIndex: 100, maxHeight: '200px', overflowY: 'auto', padding: '0.4rem' }}>
+                      <div className="ts-menu" style={{ width: '160px', maxHeight: '240px' }}>
                         {months.map(m => (
                           <button
                             key={m.value}
+                            type="button"
                             onClick={() => { setFilterMonth(m.value); setDropdownOpen(null); }}
-                            style={{ width: '100%', textAlign: 'left', padding: '0.6rem 0.75rem', borderRadius: '8px', background: filterMonth === m.value ? 'var(--primary-light)' : 'transparent', color: filterMonth === m.value ? 'var(--primary-dark)' : 'inherit', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: filterMonth === m.value ? 700 : 500 }}
+                            className={`ts-menu-item${filterMonth === m.value ? ' selected' : ''}`}
+                            style={{ width: '100%', textAlign: 'left', border: 'none', display: 'block' }}
                           >
                             {m.label}
                           </button>
@@ -639,23 +592,23 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                   {/* Filtro de Ano */}
                   <div style={{ position: 'relative' }}>
                     <button
+                      type="button"
                       onClick={() => setDropdownOpen(dropdownOpen === 'year' ? null : 'year')}
-                      style={{ 
-                        display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', 
-                        background: 'white', border: '1.5px solid var(--border-color)', borderRadius: '12px',
-                        fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer'
-                      }}
+                      className={`ts-select${dropdownOpen === 'year' ? ' open' : ''}`}
+                      style={{ minWidth: '92px' }}
                     >
                       {filterYear}
-                      <ChevronDown size={14} style={{ transform: dropdownOpen === 'year' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
+                      <ChevronDown size={14} />
                     </button>
                     {dropdownOpen === 'year' && (
-                      <div style={{ position: 'absolute', top: '110%', left: 0, width: '100px', background: 'white', border: '1px solid var(--border-color)', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', zIndex: 100, padding: '0.4rem' }}>
+                      <div className="ts-menu" style={{ width: '110px' }}>
                         {years.map(y => (
                           <button
                             key={y.value}
+                            type="button"
                             onClick={() => { setFilterYear(y.value); setDropdownOpen(null); }}
-                            style={{ width: '100%', textAlign: 'left', padding: '0.6rem 0.75rem', borderRadius: '8px', background: filterYear === y.value ? 'var(--primary-light)' : 'transparent', color: filterYear === y.value ? 'var(--primary-dark)' : 'inherit', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: filterYear === y.value ? 700 : 500 }}
+                            className={`ts-menu-item${filterYear === y.value ? ' selected' : ''}`}
+                            style={{ width: '100%', textAlign: 'left', border: 'none', display: 'block' }}
                           >
                             {y.label}
                           </button>
@@ -665,44 +618,39 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', border: '1.5px solid var(--border-color)', padding: '0.5rem 1rem', borderRadius: '14px', background: 'white', width: '280px' }}>
-                  <Search size={18} className="text-muted" />
+                <div className="wa-search" style={{ width: '280px', maxWidth: '100%' }}>
+                  <Search size={18} style={{ flexShrink: 0 }} />
                   <input
                     type="text"
                     placeholder="Pesquisar voluntário..."
                     value={searchVolunteer}
                     onChange={(e) => setSearchVolunteer(e.target.value)}
-                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.9rem', width: '100%', fontWeight: 500 }}
+                    style={{ fontWeight: 500 }}
                   />
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>MODELO:</span>
-                <div style={{ position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, maxWidth: '100%' }}>
+                <span style={{ fontSize: '0.75rem', color: '#a3a3a3', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>MODELO:</span>
+                <div style={{ position: 'relative', minWidth: 0 }}>
                   <button
+                    type="button"
                     onClick={() => setDropdownOpen(dropdownOpen === 'template' ? null : 'template')}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: '0.75rem',
-                      padding: '0.6rem 1.25rem',
-                      background: 'white',
-                      border: `1.5px solid ${dropdownOpen === 'template' ? 'var(--primary)' : 'var(--border-color)'}`,
-                      borderRadius: '14px', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 700,
-                      color: 'var(--text-dark)',
-                      minWidth: '220px', justifyContent: 'space-between', transition: 'all 0.2s',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
-                    }}
+                    className={`ts-select${dropdownOpen === 'template' ? ' open' : ''}`}
+                    style={{ minWidth: 'min(220px, 100%)', maxWidth: '100%', padding: '0.55rem 1rem', fontSize: '0.88rem', fontWeight: 700 }}
                   >
-                    <span>{currentTemplate.name}</span>
-                    <ChevronDown size={16} style={{ transform: dropdownOpen === 'template' ? 'rotate(180deg)' : 'none', transition: '0.25s' }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentTemplate.name}</span>
+                    <ChevronDown size={16} />
                   </button>
                   {dropdownOpen === 'template' && (
-                    <div style={{ position: 'absolute', top: '110%', right: 0, width: '100%', background: 'white', border: '1px solid var(--border-color)', borderRadius: '14px', boxShadow: 'var(--shadow-xl)', zIndex: 100, padding: '0.4rem', animation: 'fadeIn 0.15s ease-out' }}>
+                    <div className="ts-menu" style={{ left: 'auto', right: 0 }}>
                       {templates.filter(t => t.id !== 'welcome' && t.id !== 'tithe_receipt').map(t => (
                         <button
                           key={t.id}
+                          type="button"
                           onClick={() => { setSelectedTemplateId(t.id); setDropdownOpen(null); }}
-                          style={{ width: '100%', padding: '0.75rem 1rem', textAlign: 'left', background: selectedTemplateId === t.id ? 'var(--primary-light)' : 'transparent', border: 'none', borderRadius: '10px', cursor: 'pointer', fontSize: '0.85rem', fontWeight: selectedTemplateId === t.id ? 700 : 500, color: selectedTemplateId === t.id ? 'var(--primary-dark)' : 'var(--text-dark)', transition: '0.15s' }}
+                          className={`ts-menu-item${selectedTemplateId === t.id ? ' selected' : ''}`}
+                          style={{ width: '100%', textAlign: 'left', border: 'none', display: 'block' }}
                         >
                           {t.name}
                         </button>
@@ -728,17 +676,26 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                   <thead>
                     <tr>
                       <th>Voluntário</th>
-                      <th>Contato</th>
-                      <th>Departamentos</th>
+                      <th className="wa-hide-sm">Contato</th>
+                      <th className="wa-hide-sm">Departamentos</th>
                       <th style={{ textAlign: 'right' }}>Ação</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pendingVolunteers.map(vol => (
                       <tr key={vol.id}>
-                        <td className="font-bold">{vol.name}</td>
-                        <td>{vol.contact || <span className="text-muted">Sem contato</span>}</td>
-                        <td>
+                        <td className="font-bold">
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                            <span>{vol.name}</span>
+                            <span className="wa-show-sm" style={{ fontSize: '0.8rem', fontWeight: 500, color: '#a3a3a3' }}>{vol.contact || 'Sem contato'}</span>
+                            <SendBadge
+                              info={sendsByVolunteer.get(vol.id)}
+                              title={sendsByVolunteer.get(vol.id) ? `Modelo: ${templateName(sendsByVolunteer.get(vol.id).modelo)}` : undefined}
+                            />
+                          </div>
+                        </td>
+                        <td className="wa-hide-sm" style={{ whiteSpace: 'nowrap' }}>{vol.contact || <span className="text-muted">Sem contato</span>}</td>
+                        <td className="wa-hide-sm">
                           <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                             {vol.departmentIds?.map(id => {
                               const dept = departments?.find(d => d.id === id);
@@ -753,7 +710,7 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                         <td style={{ textAlign: 'right' }}>
                           <button
                             className={`btn ${status[vol.id] === 'success' ? 'btn-success' : status[vol.id] === 'error' ? 'btn-danger' : 'btn-primary'}`}
-                            style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem', minWidth: '140px', gap: '0.5rem' }}
+                            style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem', minWidth: '120px', gap: '0.5rem', borderRadius: '10px', whiteSpace: 'nowrap' }}
                             onClick={() => sendNotification(vol)}
                             disabled={sendingId === vol.id || !vol.contact || isBulkSending}
                           >
@@ -786,7 +743,7 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                 </table>
               ) : (
                 <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  <CheckCircle size={48} style={{ margin: '0 auto 1rem', color: '#16a34a', opacity: 0.5 }} />
+                  <CheckCircle size={48} style={{ margin: '0 auto 1rem', color: '#22c55e', opacity: 0.6 }} />
                   <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>Nenhuma pendência encontrada!</p>
                   <p>Todos os voluntários deste período já contribuíram.</p>
                 </div>
@@ -796,44 +753,52 @@ const Notifications = ({ defaultTab = 'pending' }) => {
         )}
 
         {activeTab === 'mass' && (
-          <div style={{ padding: 0, height: '100%', display: 'flex', gap: '1.5rem', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', gap: '1.5rem', flex: 1, minHeight: 0 }}>
+          <div className="mass-send-wrap" style={{ padding: 0, height: '100%', display: 'flex', gap: '1.5rem', overflow: 'hidden' }}>
+            {/* No celular: uma coluna (configuração em cima, lista embaixo) */}
+            <style>{`
+              @media (max-width: 820px) {
+                .mass-send-wrap { height: auto !important; overflow: visible !important; }
+                .mass-send-row { flex-direction: column; min-width: 0; width: 100%; }
+                .mass-send-side { width: 100% !important; min-width: 0; overflow: visible !important; padding-right: 0 !important; }
+                .mass-send-list { min-height: 420px; }
+                .mass-send-list-head { padding: 1rem !important; }
+                .mass-send-list-head .wa-btn-2 { white-space: normal; text-align: center; }
+              }
+            `}</style>
+            <div className="mass-send-row" style={{ display: 'flex', gap: '1.5rem', flex: 1, minHeight: 0 }}>
               
               {/* Sidebar de Configuração de Envio */}
-              <div style={{ width: '340px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto', paddingRight: '0.25rem' }}>
+              <div className="mass-send-side" style={{ width: '340px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '1.25rem', overflowY: 'auto', paddingRight: '0.25rem' }}>
                 
-                <div style={{ padding: '2rem 1.5rem', borderRadius: '24px', border: '1px solid var(--border-color)', background: 'white', textAlign: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
-                  <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', width: '64px', height: '64px', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', transform: 'rotate(-5deg)' }}>
-                    <Send size={32} />
+                <div style={{ padding: '1.75rem 1.5rem', borderRadius: '16px', border: '1px solid #2e2e2e', background: '#141414', textAlign: 'center', boxShadow: 'none' }}>
+                  <div style={{ background: '#262626', color: '#ffffff', width: '56px', height: '56px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem' }}>
+                    <Send size={26} />
                   </div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 900, marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>Envio em Massa</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.6, margin: 0 }}>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem', letterSpacing: '-0.01em', color: '#ffffff' }}>Envio em Massa</h3>
+                  <p style={{ color: '#a3a3a3', fontSize: '0.85rem', lineHeight: 1.6, margin: 0 }}>
                     Selecione os destinatários para disparar as notificações automáticas via servidor.
                   </p>
                 </div>
 
-                <div style={{ padding: '1.5rem', borderRadius: '24px', border: '1px solid var(--border-color)', background: 'white', display: 'flex', flexDirection: 'column', gap: '1.25rem', boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
+                <div style={{ padding: '1.5rem', borderRadius: '16px', border: '1px solid #2e2e2e', background: '#141414', display: 'flex', flexDirection: 'column', gap: '1.25rem', boxShadow: 'none' }}>
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Público-alvo:</label>
                     <div style={{ position: 'relative' }}>
                       <button
+                        type="button"
                         onClick={() => setDropdownOpen(dropdownOpen === 'target' ? null : 'target')}
-                        style={{
-                          width: '100%', padding: '0.75rem 1rem', background: 'white',
-                          border: `1.5px solid ${dropdownOpen === 'target' ? 'var(--primary)' : 'var(--border-color)'}`,
-                          borderRadius: '12px', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 700,
-                          color: 'var(--text-dark)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'all 0.2s'
-                        }}
+                        className={`ts-select${dropdownOpen === 'target' ? ' open' : ''}`}
+                        style={{ width: '100%', padding: '0.7rem 1rem', fontSize: '0.9rem', fontWeight: 700 }}
                       >
                         <span>
                           {targetAudience === 'pending' ? 'Voluntários Pendentes' : 
                            targetAudience === 'paid' ? 'Dizimistas (Já Contribuíram)' : 
                            'Todos os Voluntários'}
                         </span>
-                        <ChevronDown size={16} style={{ transform: dropdownOpen === 'target' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
+                        <ChevronDown size={16} />
                       </button>
                       {dropdownOpen === 'target' && (
-                        <div style={{ position: 'absolute', top: '110%', left: 0, right: 0, background: 'white', border: '1px solid var(--border-color)', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', zIndex: 100, padding: '0.4rem' }}>
+                        <div className="ts-menu" style={{ right: 0 }}>
                           {[
                             { value: 'pending', label: 'Voluntários Pendentes' },
                             { value: 'paid', label: 'Dizimistas (Já Contribuíram)' },
@@ -841,8 +806,10 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                           ].map(opt => (
                             <button
                               key={opt.value}
+                              type="button"
                               onClick={() => { setTargetAudience(opt.value); setSelectedVolIds([]); setDropdownOpen(null); }}
-                              style={{ width: '100%', textAlign: 'left', padding: '0.6rem 0.75rem', borderRadius: '8px', background: targetAudience === opt.value ? 'var(--primary-light)' : 'transparent', color: targetAudience === opt.value ? 'var(--primary-dark)' : 'inherit', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: targetAudience === opt.value ? 700 : 500 }}
+                              className={`ts-menu-item${targetAudience === opt.value ? ' selected' : ''}`}
+                              style={{ width: '100%', textAlign: 'left', border: 'none', display: 'block' }}
                             >
                               {opt.label}
                             </button>
@@ -856,24 +823,23 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '0.5rem', display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Modelo de Mensagem:</label>
                     <div style={{ position: 'relative' }}>
                       <button
+                        type="button"
                         onClick={() => setDropdownOpen(dropdownOpen === 'mass-template' ? null : 'mass-template')}
-                        style={{
-                          width: '100%', padding: '0.75rem 1rem', background: 'white',
-                          border: `1.5px solid ${dropdownOpen === 'mass-template' ? 'var(--primary)' : 'var(--border-color)'}`,
-                          borderRadius: '12px', cursor: 'pointer', fontSize: '0.9rem', fontWeight: 700,
-                          color: 'var(--text-dark)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', transition: 'all 0.2s'
-                        }}
+                        className={`ts-select${dropdownOpen === 'mass-template' ? ' open' : ''}`}
+                        style={{ width: '100%', padding: '0.7rem 1rem', fontSize: '0.9rem', fontWeight: 700 }}
                       >
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentTemplate.name}</span>
-                        <ChevronDown size={16} style={{ transform: dropdownOpen === 'mass-template' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
+                        <ChevronDown size={16} />
                       </button>
                       {dropdownOpen === 'mass-template' && (
-                        <div style={{ position: 'absolute', top: '110%', left: 0, right: 0, background: 'white', border: '1px solid var(--border-color)', borderRadius: '12px', boxShadow: 'var(--shadow-lg)', zIndex: 100, padding: '0.4rem', maxHeight: '200px', overflowY: 'auto' }}>
+                        <div className="ts-menu" style={{ right: 0, maxHeight: '220px' }}>
                           {templates.filter(t => t.id !== 'welcome' && t.id !== 'tithe_receipt').map(t => (
                             <button
                               key={t.id}
+                              type="button"
                               onClick={() => { setSelectedTemplateId(t.id); setDropdownOpen(null); }}
-                              style={{ width: '100%', textAlign: 'left', padding: '0.6rem 0.75rem', borderRadius: '8px', background: selectedTemplateId === t.id ? 'var(--primary-light)' : 'transparent', color: selectedTemplateId === t.id ? 'var(--primary-dark)' : 'inherit', border: 'none', cursor: 'pointer', fontSize: '0.85rem', fontWeight: selectedTemplateId === t.id ? 700 : 500 }}
+                              className={`ts-menu-item${selectedTemplateId === t.id ? ' selected' : ''}`}
+                              style={{ width: '100%', textAlign: 'left', border: 'none', display: 'block' }}
                             >
                               {t.name}
                             </button>
@@ -890,141 +856,176 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                         type="range" min="1" max="60" 
                         value={sendInterval} 
                         onChange={(e) => setSendInterval(parseInt(e.target.value))}
-                        style={{ flex: 1, accentColor: 'var(--primary)' }}
+                        style={{ flex: 1, accentColor: '#ffffff' }}
                       />
-                      <span style={{ fontWeight: 800, color: 'var(--primary)', minWidth: '35px', fontSize: '0.9rem' }}>{sendInterval}s</span>
+                      <span style={{ fontWeight: 700, color: '#ffffff', minWidth: '35px', fontSize: '0.9rem', fontVariantNumeric: 'tabular-nums' }}>{sendInterval}s</span>
                     </div>
                   </div>
 
                   {isBulkSending ? (
-                    <div style={{ padding: '1.25rem', background: '#f8fafc', borderRadius: '16px', border: '1.5px solid var(--primary-light)' }}>
+                    <div style={{ padding: '1.25rem', background: '#1c1c1c', borderRadius: '14px', border: '1px solid #2e2e2e' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                        <Loader2 size={18} className="animate-spin text-primary" />
-                        <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--primary-dark)' }}>Processando envio...</span>
+                        <Loader2 size={18} className="animate-spin" color="#ffffff" />
+                        <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#ffffff' }}>Processando envio...</span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: 800 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: 700, color: '#d4d4d4' }}>
                         <span>Progresso</span>
-                        <span>{bulkProgress} / {bulkTotal}</span>
+                        <span style={{ color: '#ffffff', fontVariantNumeric: 'tabular-nums' }}>{bulkProgress} / {bulkTotal}</span>
                       </div>
-                      <div style={{ width: '100%', height: '10px', background: '#e2e8f0', borderRadius: '10px', overflow: 'hidden' }}>
-                        <div style={{ width: `${bulkTotal > 0 ? (bulkProgress / bulkTotal) * 100 : 0}%`, height: '100%', background: 'var(--primary)', transition: 'width 0.6s ease' }}></div>
+                      <div style={{ width: '100%', height: '8px', background: '#262626', borderRadius: '8px', overflow: 'hidden' }}>
+                        <div style={{ width: `${bulkTotal > 0 ? (bulkProgress / bulkTotal) * 100 : 0}%`, height: '100%', background: '#ffffff', transition: 'width 0.6s ease' }}></div>
                       </div>
                       <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-                        <div style={{ flex: 1, padding: '0.75rem', background: '#f0fdf4', borderRadius: '12px', textAlign: 'center', border: '1px solid #bbf7d0' }}>
-                          <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#16a34a' }}>{bulkProgress - bulkFailed}</div>
-                          <div style={{ fontSize: '0.6rem', color: '#16a34a', fontWeight: 800, textTransform: 'uppercase' }}>Sucesso</div>
+                        <div style={{ flex: 1, padding: '0.75rem', background: 'rgba(34,197,94,0.12)', borderRadius: '12px', textAlign: 'center', border: '1px solid rgba(34,197,94,0.3)' }}>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#86efac' }}>{bulkProgress - bulkFailed}</div>
+                          <div style={{ fontSize: '0.6rem', color: '#86efac', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Sucesso</div>
                         </div>
-                        <div style={{ flex: 1, padding: '0.75rem', background: '#fef2f2', borderRadius: '12px', textAlign: 'center', border: '1px solid #fecaca' }}>
-                          <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#dc2626' }}>{bulkFailed}</div>
-                          <div style={{ fontSize: '0.6rem', color: '#dc2626', fontWeight: 800, textTransform: 'uppercase' }}>Falhas</div>
+                        <div style={{ flex: 1, padding: '0.75rem', background: 'rgba(239,68,68,0.12)', borderRadius: '12px', textAlign: 'center', border: '1px solid rgba(239,68,68,0.3)' }}>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fca5a5' }}>{bulkFailed}</div>
+                          <div style={{ fontSize: '0.6rem', color: '#fca5a5', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Falhas</div>
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={handleBulkCancel}
-                        style={{ marginTop: '1.25rem', width: '100%', padding: '0.75rem', borderRadius: '12px', fontSize: '0.85rem', background: '#fee2e2', color: '#dc2626', border: 'none', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                        style={{ marginTop: '1.25rem', width: '100%', padding: '0.75rem', borderRadius: '12px', fontSize: '0.85rem', background: 'rgba(239,68,68,0.12)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.35)', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
                       >
                         <X size={16} /> Parar Envio
                       </button>
                     </div>
                   ) : (
                     <button
+                      type="button"
                       onClick={startBulkSend}
-                      disabled={selectedVolIds.length === 0}
-                      style={{ 
-                        padding: '1rem', fontSize: '1rem', fontWeight: 800, gap: '0.75rem', borderRadius: '16px', 
-                        background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer',
-                        boxShadow: '0 8px 20px rgba(59,130,246,0.3)', transition: 'all 0.2s',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        opacity: selectedVolIds.length === 0 ? 0.6 : 1
+                      disabled={massToSend.length === 0}
+                      className="ts-btn-primary"
+                      style={{
+                        padding: '0.9rem 1rem', fontSize: '0.95rem', fontWeight: 700, gap: '0.6rem', borderRadius: '12px',
+                        color: '#000000', border: 'none', cursor: massToSend.length === 0 ? 'default' : 'pointer', boxShadow: 'none',
+                        display: 'flex', width: '100%', opacity: massToSend.length === 0 ? 0.5 : 1
                       }}
-                      onMouseEnter={e => { if (selectedVolIds.length > 0) e.currentTarget.style.transform = 'translateY(-2px)'; }}
-                      onMouseLeave={e => { if (selectedVolIds.length > 0) e.currentTarget.style.transform = 'translateY(0)'; }}
                     >
-                      <Send size={20} /> Iniciar para {selectedVolIds.length}
+                      <Send size={18} /> Iniciar para {massToSend.length}
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Lista de Destinatários com Checkboxes */}
-              <div className="card" style={{ flex: 1, borderRadius: '24px', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}>
-                <div style={{ padding: '1.25rem 2rem', borderBottom: '1px solid var(--border-color)', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <input
-                        type="checkbox"
-                        style={{ width: '20px', height: '20px', cursor: 'pointer', accentColor: 'var(--primary)' }}
-                        checked={pendingVolunteers.filter(v => v.contact).length > 0 && selectedVolIds.length === pendingVolunteers.filter(v => v.contact).length}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedVolIds(pendingVolunteers.filter(v => v.contact).map(v => v.id));
-                          } else {
-                            setSelectedVolIds([]);
-                          }
-                        }}
-                      />
-                      <span style={{ fontWeight: 800, fontSize: '0.9rem' }}>Selecionar Todos</span>
+              {/* Lista de Destinatários */}
+              <div className="card mass-send-list" style={{ flex: 1, borderRadius: '16px', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, minWidth: 0 }}>
+                <div className="mass-send-list-head" style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #262626', background: '#141414', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        disabled={isBulkSending}
+                        onClick={() => setSelectedVolIds(massVisibleMissingIds)}
+                        className="wa-btn-2"
+                        style={selectButtonStyle}
+                      >
+                        Selecionar os que faltam
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBulkSending}
+                        onClick={() => setSelectedVolIds(massVisibleMissingIds.slice(0, 30))}
+                        className="wa-btn-2"
+                        style={{ ...selectButtonStyle, borderColor: '#ffffff' }}
+                      >
+                        Selecionar os próximos 30 que faltam
+                      </button>
+                      {selectedVolIds.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={isBulkSending}
+                          onClick={() => setSelectedVolIds([])}
+                          style={{ ...selectButtonStyle, border: 'none', background: 'transparent', color: '#a3a3a3', fontFamily: 'inherit' }}
+                        >
+                          Limpar seleção
+                        </button>
+                      )}
+                      <span style={{ fontSize: '0.8rem', color: '#d4d4d4', fontWeight: 700, background: '#1c1c1c', padding: '0.3rem 0.75rem', borderRadius: '10px', border: '1px solid #2e2e2e', whiteSpace: 'nowrap' }}>
+                        {massToSend.length} selecionados
+                      </span>
                     </div>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, background: 'white', padding: '0.3rem 0.75rem', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
-                      {selectedVolIds.length} / {pendingVolunteers.filter(v => v.contact).length} disponíveis
-                    </span>
+
+                    <div className="wa-search" style={{ width: '280px', maxWidth: '100%' }}>
+                      <Search size={18} style={{ flexShrink: 0 }} />
+                      <input
+                        type="text"
+                        placeholder="Filtrar por nome..."
+                        value={searchMassVolunteer}
+                        onChange={(e) => setSearchMassVolunteer(e.target.value)}
+                        style={{ fontSize: '0.85rem', fontWeight: 600 }}
+                      />
+                    </div>
                   </div>
 
-                  <div style={{ position: 'relative', width: '280px' }}>
-                    <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                    <input
-                      type="text"
-                      placeholder="Filtrar por nome..."
-                      value={searchMassVolunteer}
-                      onChange={(e) => setSearchMassVolunteer(e.target.value)}
-                      style={{ width: '100%', padding: '0.6rem 1rem 0.6rem 2.75rem', background: 'white', border: '1.5px solid var(--border-color)', borderRadius: '12px', fontSize: '0.85rem', fontWeight: 600, outline: 'none' }}
-                    />
+                  {/* Onde parou hoje, com o modelo escolhido */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.85rem', fontWeight: 600, color: '#ffffff' }}>
+                    <span style={{ color: '#a3a3a3' }}>Hoje, com este modelo:</span>
+                    <span style={{ color: '#86efac', fontWeight: 700 }}>{massSentCount} enviados</span>
+                    <span style={{ color: '#737373' }}>·</span>
+                    <span style={{ fontWeight: 700 }}>{massMissing.length} faltam</span>
+                    <span style={{ color: '#737373' }}>·</span>
+                    <span style={{ color: massFailedCount > 0 ? '#fca5a5' : '#a3a3a3', fontWeight: 700 }}>{massFailedCount} falharam</span>
+                    {todaySends.error && (
+                      <span style={{ color: '#fca5a5', fontSize: '0.78rem', fontWeight: 600 }}>(não foi possível ler os envios de hoje)</span>
+                    )}
                   </div>
                 </div>
 
                 <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', padding: '1rem 1.5rem' }}>
                   {(() => {
-                    const filtered = pendingVolunteers.filter(v =>
-                      v.contact &&
-                      v.name.toLowerCase().includes(searchMassVolunteer.toLowerCase())
-                    );
+                    const filtered = massVisible;
 
                     if (filtered.length > 0) {
                       return (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.75rem' }}>
-                          {filtered.map(vol => (
-                            <div
-                              key={vol.id}
-                              onClick={() => {
-                                if (isBulkSending) return;
-                                setSelectedVolIds(prev => prev.includes(vol.id) ? prev.filter(id => id !== vol.id) : [...prev, vol.id]);
-                              }}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRadius: '16px', cursor: 'pointer', transition: 'all 0.2s',
-                                background: selectedVolIds.includes(vol.id) ? 'var(--primary-light)' : 'white',
-                                border: `1.5px solid ${selectedVolIds.includes(vol.id) ? 'var(--primary)' : 'var(--border-color)'}`,
-                                boxShadow: selectedVolIds.includes(vol.id) ? '0 4px 12px rgba(59,130,246,0.1)' : 'none'
-                              }}
-                            >
-                              <div style={{ 
-                                width: '20px', height: '20px', borderRadius: '6px', border: '2px solid var(--border-color)', 
-                                background: selectedVolIds.includes(vol.id) ? 'var(--primary)' : 'transparent',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center'
-                              }}>
-                                {selectedVolIds.includes(vol.id) && <CheckCircle size={14} color="white" />}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '0.75rem' }}>
+                          {filtered.map(vol => {
+                            const sentInfo = sendsForTemplate.get(vol.id);
+                            const done = sentInfo?.status === 'enviado';
+                            const checked = !done && selectedIdSet.has(vol.id);
+                            return (
+                              <div
+                                key={vol.id}
+                                title={done ? 'Já recebeu este modelo hoje' : undefined}
+                                onClick={() => {
+                                  if (isBulkSending || done) return;
+                                  setSelectedVolIds(prev => prev.includes(vol.id) ? prev.filter(id => id !== vol.id) : [...prev, vol.id]);
+                                }}
+                                style={{
+                                  display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.9rem 1rem', borderRadius: '14px', transition: 'background-color 0.2s, border-color 0.2s',
+                                  cursor: done || isBulkSending ? 'default' : 'pointer',
+                                  background: checked ? 'rgba(255,255,255,0.08)' : (done ? '#141414' : '#1c1c1c'),
+                                  border: `1px solid ${checked ? '#ffffff' : '#2e2e2e'}`,
+                                  boxShadow: 'none',
+                                  opacity: done ? 0.75 : 1
+                                }}
+                              >
+                                <div style={{
+                                  width: '20px', height: '20px', borderRadius: '6px', flexShrink: 0,
+                                  border: `2px solid ${checked ? '#ffffff' : (done ? 'rgba(34,197,94,0.45)' : '#404040')}`,
+                                  background: checked ? '#ffffff' : (done ? 'rgba(34,197,94,0.12)' : 'transparent'),
+                                  display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box'
+                                }}>
+                                  {checked && <CheckCircle size={14} color="#000000" />}
+                                  {done && <CheckCircle size={14} color="#86efac" />}
+                                </div>
+                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vol.name}</div>
+                                  <div style={{ fontSize: '0.75rem', color: '#a3a3a3', fontWeight: 600 }}>{vol.contact}</div>
+                                  <SendBadge info={sentInfo} />
+                                </div>
                               </div>
-                              <div style={{ flex: 1 }}>
-                                <div style={{ fontWeight: 800, fontSize: '0.9rem', color: selectedVolIds.includes(vol.id) ? 'var(--primary-dark)' : 'var(--text-dark)' }}>{vol.name}</div>
-                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{vol.contact}</div>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       );
                     } else {
                       return (
-                        <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                          <Users size={48} style={{ margin: '0 auto 1rem', opacity: 0.2 }} />
+                        <div style={{ padding: '4rem 2rem', textAlign: 'center', color: '#a3a3a3' }}>
+                          <Users size={48} style={{ margin: '0 auto 1rem', opacity: 0.3 }} />
                           <p style={{ fontSize: '1rem', fontWeight: 700 }}>Nenhum voluntário encontrado para os filtros atuais.</p>
                         </div>
                       );
@@ -1039,48 +1040,40 @@ const Notifications = ({ defaultTab = 'pending' }) => {
 
 
         {activeTab === 'templates' && (
-          <div className="animate-slide-up" style={{ display: 'flex', flex: 1, border: '1px solid var(--border-color)', borderRadius: '24px', overflow: 'hidden', background: 'white' }}>
+          <div className="animate-slide-up wa-tpl">
             {/* SIDEBAR DE MODELOS */}
-            <div style={{ width: '280px', borderRight: '1px solid var(--border-color)', background: '#f8fafc', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-              <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)', background: 'white' }}>
-                <h3 style={{ fontWeight: 800, fontSize: '1rem', margin: 0, color: 'var(--text-dark)' }}>Meus Modelos</h3>
-                <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '0.1rem 0 0' }}>Selecione para editar</p>
+            <div className="wa-tpl-side">
+              <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #262626' }}>
+                <h3 style={{ fontWeight: 700, fontSize: '1rem', margin: 0, color: '#ffffff' }}>Meus Modelos</h3>
+                <p style={{ fontSize: '0.75rem', color: '#a3a3a3', margin: '0.15rem 0 0' }}>Selecione para editar</p>
               </div>
-              <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem' }}>
+              <div className="wa-tpl-list" style={{ flex: 1, overflowY: 'auto', padding: '0.75rem' }}>
                 {templates.map(t => (
                   <button
                     key={t.id}
+                    type="button"
                     onClick={() => setSelectedTemplateId(t.id)}
-                    style={{
-                      width: '100%', padding: '1rem', borderRadius: '12px', border: 'none', textAlign: 'left', marginBottom: '0.35rem',
-                      cursor: 'pointer', transition: '0.2s',
-                      background: selectedTemplateId === t.id ? 'var(--primary)' : 'transparent',
-                      color: selectedTemplateId === t.id ? 'white' : 'var(--text-dark)',
-                      display: 'flex', flexDirection: 'column', gap: '0.25rem'
-                    }}
+                    className={`wa-tpl-item${selectedTemplateId === t.id ? ' active' : ''}`}
+                    style={{ padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}
                   >
                     <span style={{ fontWeight: 700, fontSize: '0.85rem', letterSpacing: '-0.01em' }}>{t.name}</span>
-                    <span style={{ fontSize: '0.7rem', opacity: selectedTemplateId === t.id ? 0.8 : 0.6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#a3a3a3', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {t.text}
                     </span>
                   </button>
                 ))}
               </div>
               
-              <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border-color)', background: 'white' }}>
+              <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid #262626' }}>
                 <button
+                  type="button"
                   onClick={() => {
                     const template = templates.find(t => t.id === selectedTemplateId) || templates[0];
                     saveTemplateToDb(template.id, template.name, template.text);
                     showToast('Modelo salvo com sucesso!', 'success');
                   }}
-                  style={{
-                    width: '100%', padding: '0.85rem', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: '12px',
-                    fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                    boxShadow: '0 4px 12px rgba(59,130,246,0.3)', transition: 'all 0.2s'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'}
-                  onMouseLeave={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+                  className="ts-btn-primary"
+                  style={{ width: '100%', padding: '0.8rem', fontSize: '0.9rem', display: 'flex', gap: '0.5rem' }}
                 >
                   <Save size={18} />
                   Salvar Alterações
@@ -1089,33 +1082,31 @@ const Notifications = ({ defaultTab = 'pending' }) => {
             </div>
 
             {/* AREA DO EDITOR */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '2rem', background: 'white', overflowY: 'auto' }}>
+            <div className="wa-tpl-editor">
               {(() => {
                 const template = templates.find(t => t.id === selectedTemplateId) || templates[0];
                 return (
                   <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
-                      <div>
-                        <h4 style={{ fontSize: '1.3rem', fontWeight: 700, margin: 0 }}>{template.name}</h4>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ID: {template.id}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem 1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <h4 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>{template.name}</h4>
+                        <span style={{ fontSize: '0.8rem', color: '#a3a3a3' }}>ID: {template.id}</span>
                       </div>
 
                       <div style={{ position: 'relative' }}>
                         <button
+                          type="button"
                           onClick={() => setDropdownOpen(dropdownOpen === 'vars' ? null : 'vars')}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.6rem 1.25rem',
-                            background: 'var(--primary)', color: 'white', border: 'none', borderRadius: '12px',
-                            fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(59,130,246,0.3)'
-                          }}
+                          className="wa-btn-2"
+                          style={{ padding: '0.6rem 1.1rem', fontSize: '0.85rem', fontWeight: 700, borderColor: dropdownOpen === 'vars' ? '#ffffff' : undefined }}
                         >
                           <Zap size={16} />
                           Inserir Variável
-                          <ChevronDown size={14} style={{ transform: dropdownOpen === 'vars' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
+                          <ChevronDown size={14} style={{ color: '#a3a3a3', transform: dropdownOpen === 'vars' ? 'rotate(180deg)' : 'none', transition: '0.2s' }} />
                         </button>
 
                         {dropdownOpen === 'vars' && (
-                          <div style={{ position: 'absolute', top: '110%', right: 0, width: '220px', background: 'white', border: '1px solid var(--border-color)', borderRadius: '12px', boxShadow: 'var(--shadow-xl)', zIndex: 100, padding: '0.5rem', animation: 'slideInUp 0.2s ease-out' }}>
+                          <div className="ts-menu" style={{ left: 'auto', right: 0, width: '240px', maxHeight: 'none' }}>
                             {[
                               { label: 'Nome do Voluntário', var: '{{nome}}' },
                               { label: 'Mês de Referência', var: '{{mes}}' },
@@ -1132,12 +1123,12 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                                   saveTemplateToDb(template.id, template.name, newText);
                                   setDropdownOpen(null);
                                 }}
-                                style={{ width: '100%', padding: '0.7rem 0.85rem', border: 'none', background: 'transparent', textAlign: 'left', borderRadius: '8px', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-dark)', transition: 'background 0.2s', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-                                onMouseEnter={(e) => e.target.style.background = '#f1f5f9'}
-                                onMouseLeave={(e) => e.target.style.background = 'transparent'}
+                                type="button"
+                                className="ts-menu-item"
+                                style={{ width: '100%', border: 'none', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}
                               >
                                 <span>{v.label}</span>
-                                <code style={{ fontSize: '0.7rem', color: 'var(--primary)', fontWeight: 700 }}>{v.var}</code>
+                                <code style={{ fontSize: '0.7rem', color: '#a3a3a3', fontWeight: 700 }}>{v.var}</code>
                               </button>
                             ))}
                           </div>
@@ -1150,25 +1141,22 @@ const Notifications = ({ defaultTab = 'pending' }) => {
                         value={template.text}
                         onChange={(e) => updateTemplateText(template.id, e.target.value)}
                         placeholder="Escreva sua mensagem aqui..."
-                        style={{ 
-                          flex: 1, minHeight: '200px', width: '100%', padding: '1.5rem', 
-                          borderRadius: '20px', border: '2px solid var(--border-color)', 
-                          fontSize: '1rem', fontFamily: 'inherit', resize: 'none', 
-                          background: '#f8fafc', outline: 'none', transition: 'all 0.2s', lineHeight: '1.6' 
+                        className="wa-input"
+                        style={{
+                          flex: 1, minHeight: '200px', width: '100%', padding: '1.25rem',
+                          borderRadius: '14px', fontSize: '1rem', resize: 'vertical', lineHeight: '1.6'
                         }}
-                        onFocus={(e) => e.target.style.borderColor = 'var(--primary)'}
                         onBlur={(e) => {
-                          e.target.style.borderColor = 'var(--border-color)';
                           saveTemplateToDb(template.id, template.name, e.target.value);
                         }}
                       />
 
-                      <div style={{ background: '#f0f9ff', padding: '1.5rem', borderRadius: '20px', border: '1px dashed #3b82f6' }}>
-                        <div style={{ fontWeight: 800, fontSize: '0.75rem', color: '#0369a1', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      <div className="wa-preview">
+                        <div className="wa-preview-title">
                           <CheckCircle size={16} />
                           PRÉ-VISUALIZAÇÃO (EXEMPLO)
                         </div>
-                        <div style={{ fontSize: '0.95rem', color: 'var(--text-dark)', whiteSpace: 'pre-wrap', fontStyle: 'italic', lineHeight: '1.6' }}>
+                        <div style={{ fontSize: '0.95rem', color: '#d4d4d4', whiteSpace: 'pre-wrap', fontStyle: 'italic', lineHeight: '1.6', overflowWrap: 'anywhere' }}>
                           {formatMessage(template.text, volunteers[0] || { name: 'João Silva', departmentIds: [] })}
                         </div>
                       </div>
@@ -1180,239 +1168,56 @@ const Notifications = ({ defaultTab = 'pending' }) => {
           </div>
         )}
 
-        {activeTab === 'settings' && (
-          <div className="animate-slide-up" style={{ flex: 1, minHeight: '500px' }}>
-            <div className="card" style={{ padding: '2rem', borderRadius: '24px', background: 'white', border: '1px solid var(--border-color)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <h3 style={{ margin: 0, fontWeight: 700, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Settings size={20} color="var(--primary)" />
-                    Dados da Igreja
-                  </h3>
-                  
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>Nome da Unidade</label>
-                    <input 
-                      type="text" 
-                      value={activeChurch?.name || ''} 
-                      disabled
-                      style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border-color)', background: '#f8fafc', color: 'var(--text-muted)' }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', gap: '1rem' }}>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>CNPJ</label>
-                      <input 
-                        type="text" 
-                        placeholder="00.000.000/0000-00"
-                        onChange={(e) => setChurchSettings(prev => ({ ...prev, cnpj: e.target.value }))}
-                        onBlur={(e) => handleSaveConfig('cnpj', e.target.value)}
-                        value={churchSettings.cnpj}
-                        style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none' }}
-                      />
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>Chave PIX</label>
-                      <input 
-                        type="text" 
-                        placeholder="Chave para dízimos"
-                        onChange={(e) => setChurchSettings(prev => ({ ...prev, pix_key: e.target.value }))}
-                        onBlur={(e) => handleSaveConfig('pix_key', e.target.value)}
-                        value={churchSettings.pix_key}
-                        style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border-color)', outline: 'none' }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  <h3 style={{ margin: 0, fontWeight: 700, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Smartphone size={20} color="var(--primary)" />
-                    Configuração WhatsApp (Evolution API)
-                  </h3>
-
-                  <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>Instância WhatsApp</label>
-                      <div style={{ position: 'relative' }}>
-                        <Smartphone size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                        <input 
-                          type="text" 
-                          value={evolutionInstance}
-                          onChange={(e) => setEvolutionInstance(e.target.value)}
-                          onBlur={() => handleSaveConfig('evolution_instance', evolutionInstance)}
-                          placeholder="Nome da Instância"
-                          style={{ width: '100%', padding: '0.75rem 1rem 0.75rem 2.5rem', borderRadius: '12px', border: '1.5px solid var(--border-color)', outline: 'none' }}
-                        />
-                      </div>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>API Key (Token)</label>
-                      <div style={{ position: 'relative' }}>
-                        <Zap size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                        <input 
-                          type="password" 
-                          value={evolutionApiKey}
-                          onChange={(e) => setEvolutionApiKey(e.target.value)}
-                          onBlur={() => handleSaveConfig('evolution_apikey', evolutionApiKey)}
-                          placeholder="API Key da Instância"
-                          style={{ width: '100%', padding: '0.75rem 1rem 0.75rem 2.5rem', borderRadius: '12px', border: '1.5px solid var(--border-color)', outline: 'none' }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ background: 'var(--primary-light)', padding: '1rem', borderRadius: '12px', color: 'var(--primary-dark)', fontSize: '0.85rem', lineHeight: 1.5 }}>
-                    <strong>Dica:</strong> Cada unidade da igreja deve ter sua própria instância no Evolution API para evitar que as sessões do WhatsApp se desconectem ao trocar de unidade.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Connection Modal (Pop-up) via Portal for real full-screen coverage */}
+      {/* Aviso ao abrir a página com o WhatsApp desconectado (via Portal para cobrir a tela inteira) */}
       {showConnModal && createPortal(
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0,0,0,0.85)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '1.5rem',
-          color: 'var(--text-dark)'
-        }}>
-          <div className="card animate-fade-in" style={{ 
-            maxWidth: '650px', 
-            width: '95%', 
-            padding: '1.5rem', 
-            textAlign: 'left', 
-            boxShadow: '0 25px 70px -12px rgba(0, 0, 0, 0.5)', 
-            borderRadius: '24px', 
-            border: '1px solid rgba(0,0,0,0.05)', 
-            position: 'relative', 
-            background: 'white',
+        <div
+          onClick={(e) => { if (e.target === e.currentTarget) setShowConnModal(false); }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(8px)',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '1.25rem'
-          }}>
+            overflowY: 'auto',
+            zIndex: 99999,
+            padding: '1rem',
+            color: 'var(--text-dark)'
+          }}
+        >
+          <div className="card animate-fade-in" style={{ width: '100%', maxWidth: '460px', margin: 'auto', padding: '1.5rem', borderRadius: '16px', background: '#141414', border: '1px solid #2e2e2e', boxShadow: '0 24px 60px rgba(0,0,0,0.6)', display: 'flex', flexDirection: 'column', gap: '1rem', position: 'relative' }}>
             <button
+              type="button"
               onClick={() => setShowConnModal(false)}
-              className="btn-close"
-              style={{ 
-                position: 'absolute', 
-                top: '0.75rem', 
-                right: '0.75rem', 
-                zIndex: 100, 
-                padding: '0.5rem', 
-                borderRadius: '50%', 
-                background: 'rgba(0,0,0,0.05)', 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                transition: 'all 0.2s'
-              }}
+              aria-label="Fechar"
+              style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', width: '34px', height: '34px', borderRadius: '50%', border: 'none', background: '#262626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
             >
-              <X size={18} color="var(--text-muted)" />
+              <X size={18} color="#a3a3a3" />
             </button>
 
-            <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-start', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-              {/* Coluna Esquerda: Info e Inputs */}
-              <div style={{ flex: '1.2', minWidth: '280px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
-                    <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Send size={20} />
-                    </div>
-                    <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#1e293b', margin: 0 }}>WhatsApp</h2>
-                  </div>
-                  <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: '1.4' }}>
-                    Conecte a instância da igreja para automatizar notificações e carregar pendências.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', background: '#f8fafc', padding: '1rem', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
-                  <div>
-                    <label style={{ fontSize: '0.65rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', display: 'block', marginBottom: '0.35rem' }}>Nome da Instância:</label>
-                    <input 
-                      type="text"
-                      value={evolutionInstance}
-                      onChange={(e) => setEvolutionInstance(e.target.value)}
-                      placeholder="Ex: Control_Church"
-                      style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600, outline: 'none' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.65rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', display: 'block', marginBottom: '0.35rem' }}>API Key (Opcional):</label>
-                    <input 
-                      type="password"
-                      value={evolutionApiKey}
-                      onChange={(e) => setEvolutionApiKey(e.target.value)}
-                      placeholder="Chave do servidor"
-                      style={{ width: '100%', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', fontWeight: 600, outline: 'none' }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  <button 
-                    onClick={getQRCode}
-                    disabled={loadingConn}
-                    className="btn btn-primary"
-                    style={{ width: '100%', padding: '0.85rem', borderRadius: '12px', fontSize: '0.9rem', fontWeight: 700 }}
-                  >
-                    {loadingConn ? 'Gerando...' : 'Gerar QR Code'}
-                  </button>
-                  <button 
-                    onClick={reiniciarConexao}
-                    style={{ width: '100%', padding: '0.6rem', background: 'none', border: '1px solid #e2e8f0', borderRadius: '10px', fontSize: '0.75rem', color: '#64748b', fontWeight: 600, cursor: 'pointer' }}
-                  >
-                    Limpar e Reiniciar Sessão
-                  </button>
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', paddingRight: '2.5rem' }}>
+              <div style={{ background: '#262626', color: '#ffffff', width: '40px', height: '40px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <Send size={20} />
               </div>
-
-              {/* Coluna Direita: QR Code Centralizado */}
-              <div style={{ flex: '1', minWidth: '240px', background: '#f8fafc', borderRadius: '16px', padding: '1.5rem', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}>
-                {connectionStatus === 'open' ? (
-                  <div className="animate-bounce-in" style={{ textAlign: 'center' }}>
-                    <div style={{ width: '64px', height: '64px', background: '#dcfce7', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
-                      <CheckCircle size={32} color="#16a34a" />
-                    </div>
-                    <p style={{ fontWeight: 700, color: '#16a34a', fontSize: '1rem' }}>Conectado!</p>
-                  </div>
-                ) : qrCode ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                    <div className="animate-fade-in" style={{ background: 'white', padding: '0.75rem', borderRadius: '16px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}>
-                      <img src={qrCode} alt="QR Code" style={{ width: '180px', height: '180px', display: 'block' }} />
-                    </div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#3b82f6', animation: 'pulse 1.5s infinite' }}></div>
-                      Escaneie com o celular da Igreja
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                    {loadingConn ? (
-                      <Loader2 size={36} className="animate-spin" style={{ color: '#3b82f6' }} />
-                    ) : (
-                      <div className="loading-spinner" style={{ width: '32px', height: '32px' }}></div>
-                    )}
-                    <p style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 500 }}>{loadingConn ? 'Gerando...' : 'Aguardando...'}</p>
-                  </div>
-                )}
-              </div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>WhatsApp da igreja</h2>
             </div>
 
-            <p style={{ fontSize: '0.65rem', color: '#94a3b8', textAlign: 'center', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem', margin: 0 }}>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: '#fca5a5', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', borderRadius: '12px', padding: '0.75rem 0.9rem', lineHeight: 1.5 }}>
+              {connectionStatus === 'missing'
+                ? 'A conexão do WhatsApp desta igreja não foi encontrada no servidor. As mensagens não são enviadas. Fale com o suporte técnico.'
+                : 'O WhatsApp da igreja está desconectado. As mensagens não são enviadas até conectar de novo.'}
+            </p>
+
+            <Link
+              to="/whatsapp"
+              className="ts-btn-primary"
+              style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', fontWeight: 700, fontSize: '0.9rem', boxSizing: 'border-box' }}
+            >
+              Gerenciar conexão
+            </Link>
+
+            <p style={{ fontSize: '0.75rem', color: '#737373', textAlign: 'center', borderTop: '1px solid #262626', paddingTop: '0.75rem', margin: 0 }}>
               Você pode fechar este aviso para continuar usando o sistema.
             </p>
           </div>
@@ -1421,15 +1226,15 @@ const Notifications = ({ defaultTab = 'pending' }) => {
       )}
       {/* Custom Toast Notification */}
       {toast.visible && createPortal(
-        <div style={{ position: 'fixed', top: '2rem', right: '2rem', zIndex: 100000, animation: 'slideInRight 0.3s ease-out' }}>
+        <div style={{ position: 'fixed', top: '1rem', right: '1rem', zIndex: 100000, animation: 'slideInRight 0.3s ease-out' }}>
           <div style={{
             display: 'flex', alignItems: 'center', gap: '0.75rem',
-            padding: '1rem 1.5rem', borderRadius: '12px', background: 'white',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)',
-            borderLeft: `4px solid ${toast.type === 'error' ? '#ef4444' : toast.type === 'warning' ? '#f59e0b' : '#10b981'}`
+            padding: '1rem 1.25rem', borderRadius: '12px', background: '#1c1c1c', border: '1px solid #2e2e2e',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.6)', maxWidth: 'calc(100vw - 2rem)', boxSizing: 'border-box',
+            borderLeft: `4px solid ${toast.type === 'error' ? '#ef4444' : toast.type === 'warning' ? '#f59e0b' : '#22c55e'}`
           }}>
-            {toast.type === 'error' ? <AlertCircle size={20} style={{ color: '#ef4444' }} /> : <CheckCircle size={20} style={{ color: '#10b981' }} />}
-            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#1e293b' }}>{toast.message}</span>
+            {toast.type === 'error' ? <AlertCircle size={20} style={{ color: '#f87171', flexShrink: 0 }} /> : <CheckCircle size={20} style={{ color: toast.type === 'warning' ? '#fcd34d' : '#86efac', flexShrink: 0 }} />}
+            <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#ffffff' }}>{toast.message}</span>
             <button onClick={() => setToast(prev => ({ ...prev, visible: false }))} className="btn-close" style={{ marginLeft: '1rem', padding: '0.4rem' }}>
               <X size={16} color="var(--text-muted)" />
             </button>
@@ -1440,25 +1245,25 @@ const Notifications = ({ defaultTab = 'pending' }) => {
 
       {/* Custom Confirmation Modal */}
       {confirmModal.visible && createPortal(
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100001 }}>
-          <div className="card animate-scale-in" style={{ maxWidth: '400px', width: '90%', padding: '2rem', textAlign: 'center' }}>
-            <div style={{ background: 'var(--primary-light)', color: 'var(--primary-dark)', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100001 }}>
+          <div className="card animate-scale-in" style={{ maxWidth: '400px', width: '90%', padding: '2rem', textAlign: 'center', background: '#141414', border: '1px solid #2e2e2e', borderRadius: '16px', boxShadow: '0 24px 60px rgba(0,0,0,0.6)' }}>
+            <div style={{ background: '#262626', color: '#ffffff', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
               <AlertCircle size={28} />
             </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.75rem' }}>Confirmar Ação</h3>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '2rem', fontSize: '0.95rem', lineHeight: 1.5 }}>{confirmModal.message}</p>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.75rem', color: '#ffffff' }}>Confirmar Ação</h3>
+            <p style={{ color: '#a3a3a3', marginBottom: '2rem', fontSize: '0.95rem', lineHeight: 1.5 }}>{confirmModal.message}</p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <button
                 className="btn btn-outline"
                 onClick={() => setConfirmModal({ visible: false, message: '', onConfirm: null })}
-                style={{ padding: '0.75rem' }}
+                style={{ padding: '0.75rem', borderRadius: '12px', justifyContent: 'center' }}
               >
                 Cancelar
               </button>
               <button
                 className="btn btn-primary"
                 onClick={confirmModal.onConfirm}
-                style={{ padding: '0.75rem' }}
+                style={{ padding: '0.75rem', borderRadius: '12px', justifyContent: 'center' }}
               >
                 Confirmar
               </button>

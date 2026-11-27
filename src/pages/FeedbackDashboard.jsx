@@ -27,6 +27,7 @@ import autoTable from 'jspdf-autotable';
 import Chart from 'react-apexcharts';
 import DatePicker from '../components/DatePicker';
 import ccLogo from '../assets/cc-logo-small.png';
+import { PUBLIC_URL } from '../utils/publicUrl';
 
 const FeedbackDashboard = () => {
   const { activeChurch } = useApp();
@@ -355,7 +356,7 @@ const FeedbackDashboard = () => {
         .trim()
         .replace(/\s+/g, '-');
     }
-    const baseUrl = window.location.origin;
+    const baseUrl = PUBLIC_URL;
     const link = `${baseUrl}/pesquisa${slug ? `/${slug}` : ''}`;
     navigator.clipboard.writeText(link);
     setCopied(true);
@@ -429,90 +430,61 @@ const FeedbackDashboard = () => {
     }));
   };
 
-  const dropBtn = (active) => ({
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-    padding: '0.6rem 1.8rem',
-    background: active ? '#3b82f6' : '#ffffff',
-    border: 'none',
-    borderRadius: '20px',
-    cursor: 'pointer',
-    fontSize: '0.875rem',
-    fontWeight: 700,
-    color: active ? 'white' : '#334155',
-    boxShadow: active ? '0 4px 15px rgba(59,130,246,0.4)' : '0 2px 4px rgba(0,0,0,0.05)',
-    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-  });
+  // Cor do cartão de status, na versão para fundo escuro
+  const avgNum = parseFloat(stats.avg);
+  const statusTone = avgNum >= 4
+    ? { bg: 'rgba(34,197,94,0.10)', border: 'rgba(34,197,94,0.30)', icon: '#4ade80', iconBg: 'rgba(34,197,94,0.16)' }
+    : avgNum >= 3
+      ? { bg: 'var(--surface)', border: 'var(--border-color)', icon: '#ffffff', iconBg: 'var(--surface-3)' }
+      : { bg: 'rgba(239,68,68,0.10)', border: 'rgba(239,68,68,0.30)', icon: '#f87171', iconBg: 'rgba(239,68,68,0.16)' };
 
-  const pickerBtnStyle = (key) => ({
-    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
-    padding: '0.45rem 1rem',
-    background: dropdownOpen === key ? 'var(--primary-light)' : '#ffffff',
-    border: `1.5px solid ${dropdownOpen === key ? 'var(--primary)' : '#e2e8f0'}`,
-    borderRadius: '12px',
-    cursor: 'pointer',
-    fontSize: '0.875rem',
-    fontWeight: 700,
-    color: dropdownOpen === key ? 'var(--primary-dark)' : '#334155',
-    boxShadow: dropdownOpen === key ? '0 0 0 3px var(--primary-light)' : '0 1px 2px rgba(0,0,0,0.05)',
-    transition: 'all 0.2s',
-    minWidth: key === 'month' ? '140px' : key === 'day' ? '120px' : '90px'
-  });
-
-  const dropPanel = {
-    position: 'absolute', top: 'calc(100% + 6px)', left: 0, minWidth: '100%', zIndex: 1000,
-    background: '#ffffff',
-    border: '1.5px solid var(--primary)',
-    borderRadius: '12px',
-    boxShadow: '0 8px 24px rgba(59,130,246,0.15)',
-    padding: '0.35rem',
-    maxHeight: '220px', overflowY: 'auto',
-  };
-
-  const dropItem = (active) => ({
-    padding: '0.5rem 0.75rem', cursor: 'pointer', borderRadius: '8px',
-    fontSize: '0.875rem',
-    fontWeight: active ? 700 : 500,
-    background: active ? 'var(--primary-light)' : 'transparent',
-    color: active ? 'var(--primary-dark)' : '#334155',
-    transition: 'background 0.15s',
-  });
+  const chartFont = "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
   if (!config && loading) return <div className="p-20 text-center text-muted">Carregando painel...</div>;
 
   return (
-    <div className="animate-fade-in dashboard-main-wrapper" style={{ display: 'flex', flexDirection: 'column', padding: '1.5rem' }}>
+    <div className="animate-fade-in dashboard-main-wrapper fb-page" style={{ display: 'flex', flexDirection: 'column', padding: '1.5rem' }}>
       
       {/* ── Top Header ── */}
-      <div className="dashboard-header" style={{ flexShrink: 0, marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="dashboard-header fb-header">
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Feedback Dashboard</h2>
-          <p style={{ color: '#64748b', fontSize: '0.9rem', margin: 0 }}>Análise de satisfação e experiência dos membros</p>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-dark)', margin: 0 }}>Feedback Dashboard</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>Análise de satisfação e experiência dos membros</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '0.25rem', background: '#f1f5f9', padding: '0.35rem', borderRadius: '14px' }}>
-            <button onClick={() => setActiveTab('overview')} style={dropBtn(activeTab === 'overview')}>Visão Geral</button>
-            <button onClick={() => setActiveTab('comments')} style={dropBtn(activeTab === 'comments')}>Comentários</button>
-            <button onClick={() => setActiveTab('settings')} style={dropBtn(activeTab === 'settings')}>Ajustes</button>
+        <div className="fb-toolbar">
+          <div className="fb-tabs" role="tablist">
+            {[['overview', 'Visão Geral'], ['comments', 'Comentários'], ['settings', 'Ajustes']].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === key}
+                className={`fb-tab${activeTab === key ? ' active' : ''}`}
+                onClick={() => setActiveTab(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'relative', zIndex: 1100 }} ref={dropdownRef}>
+          <div className="fb-filters" ref={dropdownRef}>
             {/* Day */}
             {filterMonth !== 'all' && (
               <div style={{ position: 'relative' }}>
-                <button style={pickerBtnStyle('day')}
-                  onClick={() => setDropdownOpen(dropdownOpen === 'day' ? null : 'day')}>
+                <button
+                  type="button"
+                  className={`ts-select${dropdownOpen === 'day' ? ' open' : ''}`}
+                  style={{ minWidth: '130px' }}
+                  onClick={() => setDropdownOpen(dropdownOpen === 'day' ? null : 'day')}
+                >
                   <span>{filterDay === 'all' ? 'Todos os Dias' : `Dia ${filterDay}`}</span>
-                  <ChevronDown size={16} style={{
-                    color: dropdownOpen === 'day' ? 'var(--primary)' : '#94a3b8',
-                    transition: 'transform 0.25s ease',
-                    transform: dropdownOpen === 'day' ? 'rotate(180deg)' : 'rotate(0deg)',
-                  }} />
+                  <ChevronDown size={16} />
                 </button>
                 {dropdownOpen === 'day' && (
-                  <div style={dropPanel}>
+                  <div className="ts-menu" style={{ maxHeight: '240px' }}>
                     {dayOptions.map(d => (
                       <div key={d.value}
-                        style={dropItem(filterDay === d.value)}
+                        className={`ts-menu-item${filterDay === d.value ? ' selected' : ''}`}
                         onClick={() => { setFilterDay(d.value); setDropdownOpen(null); }}
                       >{d.label}</div>
                     ))}
@@ -523,20 +495,20 @@ const FeedbackDashboard = () => {
 
             {/* Month */}
             <div style={{ position: 'relative' }}>
-              <button style={pickerBtnStyle('month')}
-                onClick={() => setDropdownOpen(dropdownOpen === 'month' ? null : 'month')}>
+              <button
+                type="button"
+                className={`ts-select${dropdownOpen === 'month' ? ' open' : ''}`}
+                style={{ minWidth: '140px' }}
+                onClick={() => setDropdownOpen(dropdownOpen === 'month' ? null : 'month')}
+              >
                 <span>{months.find(m => m.value === filterMonth)?.label}</span>
-                <ChevronDown size={16} style={{
-                  color: dropdownOpen === 'month' ? 'var(--primary)' : '#94a3b8',
-                  transition: 'transform 0.25s ease',
-                  transform: dropdownOpen === 'month' ? 'rotate(180deg)' : 'rotate(0deg)',
-                }} />
+                <ChevronDown size={16} />
               </button>
               {dropdownOpen === 'month' && (
-                <div style={dropPanel}>
+                <div className="ts-menu" style={{ maxHeight: '240px' }}>
                   {months.map(m => (
                     <div key={m.value}
-                      style={dropItem(filterMonth === m.value)}
+                      className={`ts-menu-item${filterMonth === m.value ? ' selected' : ''}`}
                       onClick={() => { setFilterMonth(m.value); setDropdownOpen(null); }}
                     >{m.label}</div>
                   ))}
@@ -546,20 +518,20 @@ const FeedbackDashboard = () => {
 
             {/* Year */}
             <div style={{ position: 'relative' }}>
-              <button style={pickerBtnStyle('year')}
-                onClick={() => setDropdownOpen(dropdownOpen === 'year' ? null : 'year')}>
+              <button
+                type="button"
+                className={`ts-select${dropdownOpen === 'year' ? ' open' : ''}`}
+                style={{ minWidth: '90px' }}
+                onClick={() => setDropdownOpen(dropdownOpen === 'year' ? null : 'year')}
+              >
                 <span>{years.find(y => y.value === filterYear)?.label}</span>
-                <ChevronDown size={16} style={{
-                  color: dropdownOpen === 'year' ? 'var(--primary)' : '#94a3b8',
-                  transition: 'transform 0.25s ease',
-                  transform: dropdownOpen === 'year' ? 'rotate(180deg)' : 'rotate(0deg)',
-                }} />
+                <ChevronDown size={16} />
               </button>
               {dropdownOpen === 'year' && (
-                <div style={dropPanel}>
+                <div className="ts-menu" style={{ maxHeight: '240px' }}>
                   {years.map(y => (
                     <div key={y.value}
-                      style={dropItem(filterYear === y.value)}
+                      className={`ts-menu-item${filterYear === y.value ? ' selected' : ''}`}
                       onClick={() => { setFilterYear(y.value); setDropdownOpen(null); }}
                     >{y.label}</div>
                   ))}
@@ -568,36 +540,17 @@ const FeedbackDashboard = () => {
             </div>
           </div>
 
-          <button
-            onClick={exportPDF}
-            style={{
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem',
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#ffffff', color: '#475569', border: '1.5px solid #e2e8f0',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={e => { e.currentTarget.style.borderColor = '#059669'; e.currentTarget.style.color = '#059669'; e.currentTarget.style.background = '#f0fdf4'; }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.color = '#475569'; e.currentTarget.style.background = '#ffffff'; }}
-          >
-            <FileDown size={18} />
-            Relatório PDF
-          </button>
+          <div className="fb-actions">
+            <button type="button" onClick={exportPDF} className="ts-btn-secondary" style={{ height: '42px', padding: '0 1.1rem' }}>
+              <FileDown size={18} />
+              Relatório PDF
+            </button>
 
-          <button 
-            onClick={copyLink} 
-            style={{ 
-              borderRadius: '20px', height: '44px', padding: '0 1.5rem', 
-              display: 'flex', gap: '0.6rem', alignItems: 'center',
-              background: '#3b82f6', color: 'white', border: 'none',
-              fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-              boxShadow: '0 4px 10px rgba(59,130,246,0.2)'
-            }}
-          >
-            {copied ? <Check size={18} /> : <Copy size={18} />}
-            {copied ? 'Link Copiado' : 'Link da Pesquisa'}
-          </button>
+            <button type="button" onClick={copyLink} className="ts-btn-primary" style={{ height: '42px', padding: '0 1.1rem' }}>
+              {copied ? <Check size={18} /> : <Copy size={18} />}
+              {copied ? 'Link Copiado' : 'Link da Pesquisa'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -605,56 +558,55 @@ const FeedbackDashboard = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', flex: 1 }}>
           
           {/* Status Section */}
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '1.25rem' }}>
-            <div style={{ 
-              background: parseFloat(stats.avg) >= 4 ? '#059669' : parseFloat(stats.avg) >= 3 ? '#3b82f6' : '#ef4444',
-              borderRadius: '20px', padding: '1.25rem 2rem', color: 'white', display: 'flex', alignItems: 'center', gap: '1.5rem',
-              boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)',
-              transition: 'all 0.4s ease'
+          <div className="fb-stats">
+            <div className="fb-status" style={{
+              background: statusTone.bg, border: `1px solid ${statusTone.border}`,
+              borderRadius: '16px', padding: '1.25rem 2rem', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '1.5rem',
+              transition: 'background-color 0.4s ease, border-color 0.4s ease'
             }}>
-              <div style={{ background: 'rgba(255,255,255,0.2)', width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                {parseFloat(stats.avg) >= 4 ? (
-                  <Smile size={28} color="white" strokeWidth={2.5} />
-                ) : parseFloat(stats.avg) >= 3 ? (
-                  <Meh size={28} color="white" strokeWidth={2.5} />
+              <div style={{ background: statusTone.iconBg, width: '52px', height: '52px', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                {avgNum >= 4 ? (
+                  <Smile size={28} color={statusTone.icon} strokeWidth={2.5} />
+                ) : avgNum >= 3 ? (
+                  <Meh size={28} color={statusTone.icon} strokeWidth={2.5} />
                 ) : (
-                  <Frown size={28} color="white" strokeWidth={2.5} />
+                  <Frown size={28} color={statusTone.icon} strokeWidth={2.5} />
                 )}
               </div>
               <div>
-                <p style={{ margin: 0, fontSize: '0.9rem', opacity: 0.9, fontWeight: 500 }}>Status de Satisfação</p>
-                <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800 }}>
-                  {parseFloat(stats.avg) >= 4.5 ? 'Excelente' : parseFloat(stats.avg) >= 4 ? 'Muito Bom' : parseFloat(stats.avg) >= 3 ? 'Bom' : 'Abaixo da Média'}
+                <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Status de Satisfação</p>
+                <h2 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-dark)' }}>
+                  {avgNum >= 4.5 ? 'Excelente' : avgNum >= 4 ? 'Muito Bom' : avgNum >= 3 ? 'Bom' : 'Abaixo da Média'}
                 </h2>
               </div>
             </div>
 
             <div className="card" style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-              <div style={{ background: '#ecfdf5', color: '#059669', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ background: 'rgba(34,197,94,0.14)', color: '#4ade80', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <Star size={24} />
               </div>
               <div>
-                <p style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Média Geral</p>
-                <h3 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', margin: 0 }}>{stats.avg}</h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Média Geral</p>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-dark)', margin: 0 }}>{stats.avg}</h3>
               </div>
             </div>
 
             <div className="card" style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-              <div style={{ background: '#eff6ff', color: '#3b82f6', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ background: 'var(--surface-3)', color: '#ffffff', width: '48px', height: '48px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <Users size={24} />
               </div>
               <div>
-                <p style={{ color: '#94a3b8', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Respostas</p>
-                <h3 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', margin: 0 }}>{stats.total}</h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Respostas</p>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-dark)', margin: 0 }}>{stats.total}</h3>
               </div>
             </div>
           </div>
 
           {/* Main Charts */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1fr', gap: '1.5rem' }}>
-            <div className="card" style={{ padding: '1.75rem' }}>
+          <div className="fb-charts">
+            <div className="card" style={{ padding: '1.75rem', minWidth: 0 }}>
               <div className="flex justify-between items-center mb-8">
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155' }}>Evolução do NPS</h3>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)' }}>Evolução do NPS</h3>
               </div>
               <div style={{ height: '300px' }}>
                 <Chart 
@@ -662,58 +614,56 @@ const FeedbackDashboard = () => {
                   height="100%"
                   series={[{ name: 'Nota', data: chartData.map(d => d.avg) }]}
                   options={{
-                    chart: { toolbar: { show: false }, zoom: { enabled: false } },
-                    stroke: { curve: 'smooth', width: 4, colors: ['#059669'] },
-                    markers: { size: 6, colors: ['#059669'], strokeColors: '#fff', strokeWidth: 3 },
-                    dataLabels: { enabled: true, offsetY: -12, style: { fontSize: '11px', colors: ['#059669'], fontWeight: 600 } },
-                    grid: { borderColor: '#f1f5f9', strokeDashArray: 5 },
+                    chart: { toolbar: { show: false }, zoom: { enabled: false }, background: 'transparent', foreColor: '#a3a3a3', fontFamily: chartFont },
+                    stroke: { curve: 'smooth', width: 3, colors: ['#ffffff'] },
+                    markers: { size: 5, colors: ['#ffffff'], strokeColors: '#141414', strokeWidth: 3, hover: { size: 7 } },
+                    dataLabels: {
+                      enabled: true, offsetY: -12,
+                      style: { fontSize: '11px', colors: ['#262626'], fontWeight: 600 },
+                      background: { enabled: true, backgroundColor: '#262626', foreColor: '#ffffff', borderColor: '#2e2e2e', borderWidth: 1, borderRadius: 6, padding: 5, opacity: 1, dropShadow: { enabled: false } }
+                    },
+                    grid: { borderColor: '#262626', strokeDashArray: 5 },
                     xaxis: { 
                       categories: chartData.map(d => d.name),
                       labels: { 
-                        style: { colors: '#94a3b8', fontSize: '10px', fontWeight: 600 },
+                        style: { colors: '#a3a3a3', fontSize: '10px', fontWeight: 600 },
                         rotate: -30,
                         rotateAlways: false
                       },
                       axisBorder: { show: false }, axisTicks: { show: false }
                     },
-                    yaxis: { max: 5, min: 0, labels: { style: { colors: '#94a3b8', fontSize: '11px' } } }
+                    yaxis: { max: 5, min: 0, labels: { style: { colors: '#a3a3a3', fontSize: '11px' } } },
+                    tooltip: {
+                      theme: 'dark',
+                      y: { formatter: (v) => v.toFixed(1) + " / 5.0" },
+                      style: { fontSize: '12px', fontFamily: chartFont }
+                    }
                   }}
                 />
               </div>
             </div>
 
-            <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#334155', marginBottom: '0.75rem' }}>Categorias</h3>
-              <div style={{ flex: 1, marginTop: '-10px' }}>
+            <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-dark)', marginBottom: '0.75rem' }}>Categorias</h3>
+              <div style={{ flex: 1, marginTop: '-10px', minHeight: '300px' }}>
                 <Chart 
                   type="bar"
                   height="100%"
                   series={[{ name: 'Média', data: chartData.map(d => d.avg) }]}
                   options={{
-                    chart: { toolbar: { show: false }, padding: { left: 0, right: 0 } },
+                    chart: { toolbar: { show: false }, padding: { left: 0, right: 0 }, background: 'transparent', foreColor: '#a3a3a3', fontFamily: chartFont },
                     plotOptions: { bar: { horizontal: true, borderRadius: 8, barHeight: '65%', distributed: true } },
-                    colors: chartData.map(d => d.avg >= 4 ? '#10b981' : d.avg >= 3 ? '#3b82f6' : '#f43f5e'),
-                    fill: {
-                      type: 'gradient',
-                      gradient: {
-                        shade: 'light',
-                        type: "horizontal",
-                        shadeIntensity: 0.25,
-                        gradientToColors: chartData.map(d => d.avg >= 4 ? '#34d399' : d.avg >= 3 ? '#60a5fa' : '#fb7185'),
-                        inverseColors: true,
-                        opacityFrom: 0.9,
-                        opacityTo: 0.95,
-                        stops: [50, 100]
-                      }
-                    },
+                    // Verde = muito bom (4+), cinza = bom (3+), vermelho = abaixo da média
+                    colors: chartData.map(d => d.avg >= 4 ? '#15803d' : d.avg >= 3 ? '#525252' : '#b91c1c'),
+                    fill: { type: 'solid', opacity: 1 },
                     dataLabels: { 
                       enabled: true, 
                       formatter: (v) => v.toFixed(1), 
-                      style: { fontSize: '12px', fontWeight: 700, colors: ['#fff'] },
-                      dropShadow: { enabled: true, top: 1, left: 1, blur: 1, opacity: 0.3 }
+                      style: { fontSize: '12px', fontWeight: 700, colors: ['#ffffff'] },
+                      dropShadow: { enabled: false }
                     },
                     xaxis: { categories: chartData.map(d => d.name), labels: { show: false }, axisBorder: { show: false }, axisTicks: { show: false } },
-                    yaxis: { labels: { style: { colors: '#475569', fontSize: '12px', fontWeight: 600 } } },
+                    yaxis: { labels: { style: { colors: '#d4d4d4', fontSize: '12px', fontWeight: 600 } } },
                     grid: { 
                       show: false,
                       padding: { top: -20, bottom: -10, left: 15, right: 0 }
@@ -725,8 +675,8 @@ const FeedbackDashboard = () => {
                     tooltip: { 
                       enabled: true, 
                       y: { formatter: (v) => v.toFixed(1) + " / 5.0" },
-                      theme: 'light',
-                      style: { fontSize: '12px', fontFamily: 'Inter' }
+                      theme: 'dark',
+                      style: { fontSize: '12px', fontFamily: chartFont }
                     },
                     legend: { show: false }
                   }}
@@ -738,7 +688,7 @@ const FeedbackDashboard = () => {
           {/* Feedback List */}
           <div>
             <div className="flex justify-between items-center mb-6">
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e293b' }}>Últimos feedbacks</h3>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-dark)' }}>Últimos feedbacks</h3>
               <button 
                 onClick={() => setActiveTab('comments')}
                 style={{ 
@@ -757,39 +707,39 @@ const FeedbackDashboard = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {feedbacks.length > 0 ? (
                 feedbacks.slice(0, 5).map((f, i) => (
-                  <div key={i} className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #f1f5f9', transition: 'transform 0.2s ease' }}>
+                  <div key={i} className="card fb-item" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                       <div style={{ 
                         width: '48px', height: '48px', borderRadius: '50%', 
-                        background: (f.reception_rating || 5) >= 4 ? '#ecfdf5' : '#fef2f2',
+                        background: (f.reception_rating || 5) >= 4 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        color: (f.reception_rating || 5) >= 4 ? '#059669' : '#ef4444',
-                        boxShadow: 'inset 0 2px 4px 0 rgba(0,0,0,0.05)'
+                        color: (f.reception_rating || 5) >= 4 ? '#4ade80' : '#f87171',
+                        flexShrink: 0
                       }}>
                         { (f.reception_rating || 5) >= 4 ? <Smile size={28} /> : <Frown size={28} /> }
                       </div>
                       <div>
-                        <div className="flex items-center gap-3 mb-1">
-                          <span style={{ fontWeight: 700, color: '#334155', fontSize: '1rem' }}>{f.visitors?.name ? `Visitante: ${f.visitors.name}` : 'Membro Anônimo'}</span>
-                          <span style={{ background: '#f0fdf4', color: '#166534', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Respondido</span>
-                          {f.comments && <span style={{ background: '#f1f5f9', color: '#475569', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Comentário</span>}
+                        <div className="flex items-center gap-3 mb-1" style={{ flexWrap: 'wrap', rowGap: '0.35rem' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '1rem' }}>{f.visitors?.name ? `Visitante: ${f.visitors.name}` : 'Membro Anônimo'}</span>
+                          <span style={{ background: 'rgba(34,197,94,0.14)', color: '#4ade80', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Respondido</span>
+                          {f.comments && <span style={{ background: 'var(--surface-3)', color: 'var(--text-soft)', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Comentário</span>}
                         </div>
                         {f.comments ? (
-                          <p style={{ margin: 0, fontSize: '0.9rem', color: '#64748b', lineHeight: '1.5' }}>"{f.comments}"</p>
+                          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-soft)', lineHeight: '1.5' }}>"{f.comments}"</p>
                         ) : (
-                          <p style={{ margin: 0, fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic' }}>Nenhum comentário adicional deixado.</p>
+                          <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Nenhum comentário adicional deixado.</p>
                         )}
                       </div>
                     </div>
-                    <div style={{ textAlign: 'right', borderLeft: '1px solid #f1f5f9', paddingLeft: '1.5rem' }}>
-                      <p style={{ margin: 0, fontSize: '0.8rem', color: '#334155', fontWeight: 700 }}>{new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
-                      <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8', fontWeight: 500 }}>às {new Date(f.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+                    <div className="fb-item-date" style={{ textAlign: 'right', borderLeft: '1px solid var(--line-color)', paddingLeft: '1.5rem', flexShrink: 0 }}>
+                      <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-dark)', fontWeight: 700 }}>{new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
+                      <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>às {new Date(f.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
                     </div>
                   </div>
                 ))
               ) : (
-                <div style={{ padding: '4rem', textAlign: 'center', color: '#94a3b8', background: '#f8fafc', borderRadius: '20px', border: '2px dashed #e2e8f0' }}>
-                  <MessageSquare size={56} style={{ margin: '0 auto 1.5rem', opacity: 0.1 }} />
+                <div style={{ padding: '4rem 1.5rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--surface)', borderRadius: '16px', border: '1px dashed var(--border-color)' }}>
+                  <MessageSquare size={56} style={{ margin: '0 auto 1.5rem', opacity: 0.3 }} />
                   <p style={{ fontWeight: 600 }}>Nenhum feedback registrado no período selecionado.</p>
                 </div>
               )}
@@ -800,32 +750,32 @@ const FeedbackDashboard = () => {
 
       {activeTab === 'comments' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e293b' }}>Todos os Comentários</h3>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-dark)' }}>Todos os Comentários</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {feedbacks.filter(f => f.comments).map((f, i) => (
-              <div key={i} className="card" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', border: '1px solid #f1f5f9', transition: 'transform 0.2s ease' }}>
+              <div key={i} className="card fb-item" style={{ padding: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', border: '1px solid var(--border-color)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                   <div style={{ 
                     width: '48px', height: '48px', borderRadius: '50%', 
-                    background: (f.reception_rating || 5) >= 4 ? '#ecfdf5' : '#fef2f2',
+                    background: (f.reception_rating || 5) >= 4 ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: (f.reception_rating || 5) >= 4 ? '#059669' : '#ef4444',
-                    boxShadow: 'inset 0 2px 4px 0 rgba(0,0,0,0.05)'
+                    color: (f.reception_rating || 5) >= 4 ? '#4ade80' : '#f87171',
+                    flexShrink: 0
                   }}>
                     { (f.reception_rating || 5) >= 4 ? <Smile size={28} /> : <Frown size={28} /> }
                   </div>
                   <div>
-                    <div className="flex items-center gap-3 mb-1">
-                      <span style={{ fontWeight: 700, color: '#334155', fontSize: '1rem' }}>{f.visitors?.name ? `Visitante: ${f.visitors.name}` : 'Membro Anônimo'}</span>
-                      <span style={{ background: '#f0fdf4', color: '#166534', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Respondido</span>
-                      <span style={{ background: '#f1f5f9', color: '#475569', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Comentário</span>
+                    <div className="flex items-center gap-3 mb-1" style={{ flexWrap: 'wrap', rowGap: '0.35rem' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--text-dark)', fontSize: '1rem' }}>{f.visitors?.name ? `Visitante: ${f.visitors.name}` : 'Membro Anônimo'}</span>
+                      <span style={{ background: 'rgba(34,197,94,0.14)', color: '#4ade80', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Respondido</span>
+                      <span style={{ background: 'var(--surface-3)', color: 'var(--text-soft)', fontSize: '10px', padding: '3px 10px', borderRadius: '8px', fontWeight: 800, textTransform: 'uppercase' }}>Comentário</span>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: '#64748b', lineHeight: '1.5' }}>"{f.comments}"</p>
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-soft)', lineHeight: '1.5' }}>"{f.comments}"</p>
                   </div>
                 </div>
-                <div style={{ textAlign: 'right', borderLeft: '1px solid #f1f5f9', paddingLeft: '1.5rem' }}>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#334155', fontWeight: 700 }}>{new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
-                  <p style={{ margin: 0, fontSize: '0.75rem', color: '#94a3b8', fontWeight: 500 }}>às {new Date(f.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+                <div className="fb-item-date" style={{ textAlign: 'right', borderLeft: '1px solid var(--line-color)', paddingLeft: '1.5rem', flexShrink: 0 }}>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-dark)', fontWeight: 700 }}>{new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
+                  <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>às {new Date(f.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
                 </div>
               </div>
             ))}
@@ -835,53 +785,45 @@ const FeedbackDashboard = () => {
 
       {activeTab === 'settings' && (
         <div style={{ maxWidth: '800px', margin: '0 auto', width: '100%' }}>
-          <div className="card" style={{ padding: '2.5rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+          <div className="card fb-settings-card" style={{ padding: '2.5rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e293b', marginBottom: '0.5rem' }}>Configurações do Formulário</h2>
-              <p style={{ color: '#64748b', fontSize: '0.9rem' }}>Personalize como os membros visualizam sua pesquisa de feedback.</p>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-dark)', marginBottom: '0.5rem' }}>Configurações do Formulário</h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Personalize como os membros visualizam sua pesquisa de feedback.</p>
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Título do Formulário</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Título do Formulário</label>
                 <input 
                   type="text" 
                   value={config?.title || ''} 
                   onChange={(e) => setConfig({ ...config, title: e.target.value })}
                   placeholder="Ex: Pesquisa de Satisfação - Chama Church"
-                  style={{ 
-                    width: '100%', padding: '0.875rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0',
-                    fontSize: '0.95rem', outline: 'none', transition: 'border-color 0.2s'
-                  }}
-                  onFocus={e => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                  className="form-input"
+                  style={{ padding: '0.875rem 1rem', fontSize: '0.95rem' }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#475569', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Descrição / Boas-vindas</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Descrição / Boas-vindas</label>
                 <textarea 
                   value={config?.description || ''} 
                   onChange={(e) => setConfig({ ...config, description: e.target.value })}
                   placeholder="Mensagem que aparece abaixo do título..."
-                  style={{ 
-                    width: '100%', padding: '0.875rem 1rem', borderRadius: '12px', border: '2px solid #e2e8f0',
-                    fontSize: '0.95rem', outline: 'none', minHeight: '100px', resize: 'vertical'
-                  }}
-                  onFocus={e => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+                  className="form-input"
+                  style={{ padding: '0.875rem 1rem', fontSize: '0.95rem', minHeight: '100px', resize: 'vertical' }}
                 />
               </div>
 
-              <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: '#475569', marginBottom: '1rem', textTransform: 'uppercase' }}>Campos de Avaliação</label>
+              <div style={{ borderTop: '1px solid var(--line-color)', paddingTop: '1.5rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-soft)', marginBottom: '1rem', textTransform: 'uppercase' }}>Campos de Avaliação</label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   {config?.questions?.map((q, i) => (
-                    <div key={q.id} style={{ 
-                      background: '#f8fafc', padding: '1rem', borderRadius: '16px', border: '1px solid #e2e8f0',
-                      display: 'flex', alignItems: 'center', gap: '1rem', transition: 'all 0.2s'
+                    <div key={q.id} className="fb-question" style={{ 
+                      background: 'var(--surface-2)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-color)',
+                      display: 'flex', alignItems: 'center', gap: '1rem'
                     }}>
-                      <div style={{ flex: 1, position: 'relative' }}>
+                      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
                         <input 
                           type="text" 
                           value={q.label} 
@@ -890,30 +832,12 @@ const FeedbackDashboard = () => {
                             newQs[i].label = e.target.value;
                             setConfig({ ...config, questions: newQs });
                           }}
-                          style={{ 
-                            width: '100%', 
-                            background: '#ffffff', 
-                            border: '1.5px solid #cbd5e1', 
-                            borderRadius: '8px',
-                            fontSize: '0.95rem', 
-                            fontWeight: 600, 
-                            color: '#1e293b', 
-                            padding: '0.5rem 0.75rem', 
-                            outline: 'none',
-                            transition: 'all 0.2s'
-                          }}
-                          onFocus={e => {
-                            e.target.style.borderColor = '#3b82f6';
-                            e.target.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.1)';
-                          }}
-                          onBlur={e => {
-                            e.target.style.borderColor = '#cbd5e1';
-                            e.target.style.boxShadow = 'none';
-                          }}
+                          className="form-input"
+                          style={{ padding: '0.5rem 0.75rem', borderRadius: '10px', fontSize: '0.95rem', fontWeight: 600 }}
                         />
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: '130px', justifyContent: 'flex-end' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: q.active ? '#059669' : '#94a3b8' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: q.active ? '#ffffff' : '#737373' }}>
                           {q.active ? 'Ativo' : 'Inativo'}
                         </span>
                         <button 
@@ -922,16 +846,19 @@ const FeedbackDashboard = () => {
                             newQs[i].active = !newQs[i].active;
                             setConfig({ ...config, questions: newQs });
                           }}
+                          role="switch"
+                          aria-checked={!!q.active}
+                          aria-label={`${q.active ? 'Desativar' : 'Ativar'} ${q.label}`}
                           style={{
-                            width: '40px', height: '22px', borderRadius: '11px', border: 'none',
-                            background: q.active ? '#10b981' : '#cbd5e1', cursor: 'pointer',
+                            width: '40px', height: '22px', borderRadius: '11px', border: 'none', padding: 0,
+                            background: q.active ? '#ffffff' : '#404040', cursor: 'pointer',
                             position: 'relative', transition: 'all 0.3s', flexShrink: 0
                           }}
                         >
                           <div style={{
-                            width: '18px', height: '18px', background: 'white', borderRadius: '50%',
+                            width: '18px', height: '18px', background: q.active ? '#000000' : '#a3a3a3', borderRadius: '50%',
                             position: 'absolute', top: '2px', left: q.active ? '20px' : '2px',
-                            transition: 'all 0.3s', boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+                            transition: 'all 0.3s'
                           }} />
                         </button>
                         {/* Botão excluir — apenas para campos personalizados */}
@@ -952,10 +879,11 @@ const FeedbackDashboard = () => {
                   {/* Adicionar Novo Campo */}
                   <div style={{
                     marginTop: '0.5rem',
-                    border: '2px dashed #cbd5e1',
-                    borderRadius: '16px',
+                    border: '1px dashed #404040',
+                    borderRadius: '12px',
                     padding: '1rem',
-                    background: '#f8fafc',
+                    background: 'transparent',
+                    flexWrap: 'wrap',
                     display: 'flex',
                     gap: '0.75rem',
                     alignItems: 'center'
@@ -966,33 +894,16 @@ const FeedbackDashboard = () => {
                       onChange={e => setNewQuestionLabel(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && addQuestion()}
                       placeholder="Nome do novo campo (ex: Estacionamento)..."
-                      style={{
-                        flex: 1,
-                        padding: '0.6rem 0.875rem',
-                        border: '1.5px solid #cbd5e1',
-                        borderRadius: '10px',
-                        fontSize: '0.9rem',
-                        outline: 'none',
-                        background: '#fff',
-                        transition: 'all 0.2s'
-                      }}
-                      onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.1)'; }}
-                      onBlur={e => { e.target.style.borderColor = '#cbd5e1'; e.target.style.boxShadow = 'none'; }}
+                      className="form-input"
+                      style={{ flex: '1 1 200px', width: 'auto', minWidth: 0, padding: '0.6rem 0.875rem', borderRadius: '10px', fontSize: '0.9rem' }}
                     />
                     <button
                       onClick={addQuestion}
                       disabled={!newQuestionLabel.trim()}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '0.4rem',
-                        padding: '0.6rem 1.1rem',
-                        background: newQuestionLabel.trim() ? '#3b82f6' : '#e2e8f0',
-                        color: newQuestionLabel.trim() ? '#fff' : '#94a3b8',
-                        border: 'none', borderRadius: '10px',
-                        fontWeight: 700, fontSize: '0.85rem',
-                        cursor: newQuestionLabel.trim() ? 'pointer' : 'default',
-                        transition: 'all 0.2s',
-                        whiteSpace: 'nowrap', flexShrink: 0
-                      }}
+                      className="ts-btn-primary"
+                      style={newQuestionLabel.trim()
+                        ? { padding: '0.65rem 1.1rem', flexShrink: 0 }
+                        : { padding: '0.65rem 1.1rem', flexShrink: 0, background: 'var(--surface-3)', color: '#737373', opacity: 1 }}
                     >
                       <Plus size={16} /> Adicionar
                     </button>
@@ -1003,15 +914,8 @@ const FeedbackDashboard = () => {
               <button 
                 onClick={saveConfig} 
                 disabled={saving}
-                style={{ 
-                  height: '52px', fontSize: '1rem', fontWeight: 700, borderRadius: '20px',
-                  background: '#3b82f6', color: 'white', border: 'none', cursor: 'pointer',
-                  width: '100%', marginTop: '1.5rem', boxShadow: '0 4px 15px rgba(59,130,246,0.3)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                  transition: 'transform 0.2s'
-                }}
-                onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
-                onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+                className="ts-btn-primary"
+                style={{ height: '52px', fontSize: '1rem', width: '100%', marginTop: '1.5rem', gap: '0.5rem' }}
               >
                 {saving ? <Loader2 className="animate-spin" size={20} /> : <Send size={20} />}
                 {saving ? 'Salvando...' : 'Publicar Alterações'}
@@ -1022,19 +926,69 @@ const FeedbackDashboard = () => {
         </div>
       )}
 
-      <style>{`
-        .dp-compact .dp-trigger {
-          padding: 0.5rem 1rem !important;
-          font-size: 0.85rem !important;
-          border-radius: 10px !important;
-          background: white !important;
-          border: 1px solid #e2e8f0 !important;
-        }
-        .dp-compact .dp-trigger:hover { border-color: var(--primary) !important; }
-      `}</style>
+      <style>{fbStyles}</style>
 
     </div>
   );
 };
+
+// Abas, filtros, grades e encaixe no celular (padrão escuro do site)
+const fbStyles = `
+.fb-header {
+  flex-shrink: 0; margin-bottom: 2rem;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+}
+.fb-toolbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.fb-tabs {
+  display: inline-flex; gap: 0.25rem; padding: 0.25rem;
+  background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 12px;
+}
+.fb-tab {
+  padding: 0.5rem 1.1rem; border: none; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  background: transparent; color: var(--text-muted);
+  font-family: inherit; font-size: 0.875rem; font-weight: 600;
+  transition: background-color 0.15s, color 0.15s;
+}
+.fb-tab:hover { color: #ffffff; }
+.fb-tab.active { background: #ffffff; color: #000000; }
+.fb-filters { display: flex; align-items: center; gap: 0.5rem; position: relative; z-index: 1100; flex-wrap: wrap; }
+.fb-actions { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.fb-stats { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1.25rem; }
+.fb-charts { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 1.5rem; }
+.fb-page .dp-compact .dp-trigger {
+  padding: 0.5rem 1rem !important; font-size: 0.85rem !important; border-radius: 10px !important;
+  background: var(--bg-color) !important; border: 1px solid var(--border-color) !important;
+}
+.fb-page .dp-compact .dp-trigger:hover { border-color: #ffffff !important; }
+
+@media (max-width: 1100px) {
+  .fb-stats { grid-template-columns: 1fr 1fr; }
+  .fb-status { grid-column: 1 / -1; }
+  .fb-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  .fb-page { padding: 0.5rem 0 1.5rem !important; }
+  .fb-header { align-items: stretch; }
+  .fb-toolbar, .fb-tabs { width: 100%; }
+  .fb-tab { flex: 1; padding: 0.5rem 0.5rem; }
+  .fb-actions { width: 100%; }
+  .fb-actions > button { flex: 1 1 0; }
+  .fb-status { padding: 1.25rem !important; gap: 1rem !important; }
+  .fb-settings-card { padding: 1.25rem !important; }
+  .fb-question { padding: 0.75rem !important; gap: 0.75rem !important; }
+  .fb-question > div:last-child { min-width: 0 !important; }
+}
+@media (max-width: 600px) {
+  .fb-item { flex-direction: column; align-items: flex-start !important; }
+  .fb-item > div:first-child { gap: 1rem !important; }
+  .fb-item-date {
+    text-align: left !important; border-left: none !important; padding-left: 0 !important;
+    display: flex; gap: 0.4rem; align-items: baseline;
+  }
+}
+@media (max-width: 480px) {
+  .fb-stats { grid-template-columns: 1fr; }
+}
+`;
 
 export default FeedbackDashboard;

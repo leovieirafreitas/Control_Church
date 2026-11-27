@@ -1106,3 +1106,374 @@ body {
 .font-extrabold { font-weight: 800; }
 .italic { font-style: italic; }
 .leading-relaxed { line-height: 1.625; }
+
+/* ═══ IDENTIDADE VISUAL DO SITE DA IGREJA ════════════════════════════════════
+   Fundo preto, cartões escuros, letra DM Sans, destaque em branco (mesmo padrão
+   do login e do /register). O menu lateral e o topo usam sempre. O conteúdo só
+   usa nas rotas de SITE_THEME_ROUTES (Layout.jsx), que recebem .theme-site.    */
+:root {
+  --site-bg: #0a0a0a;
+  --site-surface: #141414;
+  --site-surface-2: #1c1c1c;
+  --site-surface-3: #262626;
+  --site-line: #262626;
+  --site-border: #2e2e2e;
+  --site-text: #ffffff;
+  --site-soft: #d4d4d4;
+  --site-muted: #a3a3a3;
+  --site-faint: #737373;
+  --site-font: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* ── Menu lateral ── */
+.sidebar.site-sidebar {
+  background: var(--site-bg);
+  border-right: 1px solid #1f1f1f;
+  color: var(--site-text);
+  font-family: var(--site-font);
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: var(--site-border) transparent;
+}
+.site-sidebar button { font-family: inherit; }
+.site-sidebar .sb-logo { filter: brightness(0) invert(1); }
+
+.site-sidebar .sb-church {
+  width: 100%; display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.6rem 0.75rem; border-radius: 12px; cursor: pointer;
+  background: var(--site-surface); border: 1px solid var(--site-border);
+  color: var(--site-text); text-align: left;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.site-sidebar .sb-church:hover { border-color: #525252; }
+.site-sidebar .sb-church.open { border-color: #ffffff; background: var(--site-surface-2); }
+.site-sidebar .sb-icon-box {
+  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+  background: var(--site-surface-3); color: #ffffff;
+  display: flex; align-items: center; justify-content: center;
+}
+.site-sidebar .sb-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1000;
+  background: var(--site-surface); border: 1px solid var(--site-border); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.6); overflow: hidden; animation: fadeInDown 0.15s ease;
+}
+.site-sidebar .sb-menu-head {
+  padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--site-border); background: #1a1a1a;
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--site-muted);
+}
+.site-sidebar .sb-menu-opt {
+  width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.75rem;
+  border: none; background: transparent; cursor: pointer; text-align: left; color: var(--site-soft);
+  transition: background-color 0.15s;
+}
+.site-sidebar .sb-menu-opt:hover { background: #1f1f1f; }
+.site-sidebar .sb-menu-opt.selected { background: rgba(255,255,255,0.08); color: #ffffff; }
+
+.site-sidebar .sb-link,
+.site-sidebar .sb-group {
+  display: flex; align-items: center; gap: 0.85rem; width: 100%;
+  padding: 0.7rem 0.9rem; border-radius: 12px; border: none;
+  background: transparent; color: var(--site-soft); text-decoration: none; text-align: left;
+  font-size: 0.95rem; font-weight: 500; cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.site-sidebar .sb-link svg,
+.site-sidebar .sb-group svg { color: var(--site-muted); flex-shrink: 0; transition: color 0.15s; }
+.site-sidebar .sb-link:hover,
+.site-sidebar .sb-group:hover { background: #1a1a1a; color: #ffffff; }
+.site-sidebar .sb-link:hover svg,
+.site-sidebar .sb-group:hover svg { color: #ffffff; }
+.site-sidebar .sb-link.active { background: var(--site-surface-3); color: #ffffff; font-weight: 600; }
+.site-sidebar .sb-link.active svg { color: #ffffff; }
+.site-sidebar .sb-group.has-active { color: #ffffff; }
+.site-sidebar .sb-group.has-active svg { color: #ffffff; }
+
+.site-sidebar .sb-sublink {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.9rem; border-radius: 10px;
+  text-decoration: none; font-size: 0.875rem; font-weight: 500; color: var(--site-muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+.site-sidebar .sb-sublink::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.6; flex-shrink: 0;
+}
+.site-sidebar .sb-sublink:hover { background: #1a1a1a; color: #ffffff; }
+.site-sidebar .sb-sublink.active { background: #1f1f1f; color: #ffffff; font-weight: 600; }
+.site-sidebar .sb-sublink.active::before { opacity: 1; }
+
+.site-sidebar .sb-copy {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%;
+  padding: 0.7rem 0.9rem; border-radius: 12px; cursor: pointer;
+  background: var(--site-surface-2); border: 1px solid var(--site-border); color: #ffffff;
+  font-size: 0.875rem; font-weight: 600; transition: background-color 0.15s, border-color 0.15s;
+}
+.site-sidebar .sb-copy:hover { background: var(--site-surface-3); }
+.site-sidebar .sb-copy.done { border-color: #525252; }
+
+.site-sidebar .sb-foot {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%;
+  padding: 0.65rem 0.9rem; border-radius: 12px; border: none; cursor: pointer;
+  background: transparent; color: var(--site-soft); font-size: 0.875rem; font-weight: 500; text-align: left;
+  transition: background-color 0.15s, color 0.15s;
+}
+.site-sidebar .sb-foot svg { color: var(--site-muted); }
+.site-sidebar .sb-foot:hover { background: #1a1a1a; color: #ffffff; }
+.site-sidebar .sb-foot:hover svg { color: #ffffff; }
+.site-sidebar .sb-foot.danger,
+.site-sidebar .sb-foot.danger svg { color: #f87171; }
+.site-sidebar .sb-foot.danger:hover { background: rgba(239,68,68,0.12); }
+
+/* ── Modal de Configurações (abre por cima de tudo, fora do menu) ── */
+.sb-modal {
+  font-family: var(--site-font); color: var(--site-text); color-scheme: dark;
+  background: var(--site-surface); border: 1px solid var(--site-border);
+}
+.sb-modal button { font-family: inherit; }
+.sb-modal .sb-modal-close {
+  border: none; background: transparent; cursor: pointer; padding: 0.3rem; border-radius: 8px;
+  color: var(--site-muted); display: flex; align-items: center; justify-content: center;
+  transition: background-color 0.15s, color 0.15s;
+}
+.sb-modal .sb-modal-close:hover { background: var(--site-surface-3); color: #ffffff; }
+.sb-field {
+  width: 100%; padding: 0.65rem 0.8rem; border-radius: 12px; box-sizing: border-box;
+  border: 1px solid var(--site-border); background: var(--site-bg); color: #ffffff;
+  font-family: inherit; font-size: 0.9rem; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.sb-field::placeholder { color: #6b6b6b; }
+.sb-field:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+
+/* ── Botões no padrão do site (usados no menu, no modal e nas telas .theme-site) ── */
+.ts-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  padding: 0.55rem 1rem; border-radius: 12px; border: none; cursor: pointer;
+  background: #ffffff; color: #000000; font-family: inherit; font-size: 0.85rem; font-weight: 700;
+  text-decoration: none; white-space: nowrap; box-shadow: none; transition: background-color 0.2s, opacity 0.2s;
+}
+.ts-btn-primary:hover:not(:disabled) { background: #e5e5e5; }
+.ts-btn-primary:disabled { opacity: 0.6; cursor: default; }
+.ts-btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  padding: 0.55rem 1rem; border-radius: 12px; cursor: pointer;
+  background: var(--site-surface-3); color: #ffffff; border: 1px solid var(--site-border);
+  font-family: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: background-color 0.2s;
+}
+.ts-btn-secondary:hover { background: #303030; }
+
+/* ── Barra do topo ── */
+.header.site-topbar {
+  background: var(--site-bg);
+  border-bottom: 1px solid #1f1f1f;
+  color: var(--site-text);
+  font-family: var(--site-font);
+}
+.site-topbar .mobile-menu-btn:hover { background: #1a1a1a; }
+.site-topbar .mobile-menu-btn span {
+  display: block; width: 22px; height: 2px; border-radius: 2px; background: #ffffff;
+}
+.site-topbar .mobile-menu-btn span + span { margin-top: 5px; }
+.site-topbar .site-topbar-church {
+  display: flex; align-items: center; gap: 0.45rem; max-width: 52vw;
+  background: var(--site-surface); border: 1px solid var(--site-border); border-radius: 999px;
+  padding: 0.28rem 0.8rem; font-size: 0.78rem; font-weight: 600; color: #ffffff;
+}
+.site-topbar .site-topbar-church span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.site-topbar .site-topbar-dot { width: 7px; height: 7px; border-radius: 50%; background: #ffffff; flex-shrink: 0; }
+.site-topbar .site-topbar-avatar {
+  width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; padding: 6px; overflow: hidden;
+  background: var(--site-surface); border: 1px solid var(--site-border);
+  display: flex; align-items: center; justify-content: center;
+}
+.site-topbar .site-topbar-avatar img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
+.site-topbar .site-topbar-name { font-size: 0.875rem; font-weight: 700; color: #ffffff; line-height: 1.2; }
+.site-topbar .site-topbar-sub { font-size: 0.75rem; color: var(--site-muted); line-height: 1.3; }
+
+/* ── Sistema inteiro no visual do site ──
+   O Layout põe .theme-site no <body> (assim modais e listas abertas via portal também
+   ficam escuros) e no .main-content. As páginas públicas e o login não usam o Layout. */
+.theme-site {
+  /* Variáveis do sistema no padrão do site */
+  --bg-color: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --surface-3: #262626;
+  --text-dark: #ffffff;
+  --text-soft: #d4d4d4;
+  --text-muted: #a3a3a3;
+  --border-color: #2e2e2e;
+  --line-color: #262626;
+  --primary: #ffffff;          /* destaque em branco */
+  --primary-dark: #ffffff;
+  --primary-light: rgba(255,255,255,0.08);
+  --on-primary: #000000;       /* texto/ícone sobre fundo var(--primary) */
+  --secondary: #d4d4d4;
+  --accent: #ffffff;
+  --card-bg: #141414;
+  --danger-light: rgba(239,68,68,0.14);
+  --shadow-sm: none;
+  --shadow-md: 0 4px 14px rgba(0,0,0,0.45);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.6);
+  color: var(--site-text);
+  font-family: var(--site-font);
+  color-scheme: dark;
+}
+:root { --on-primary: #ffffff; }
+body.theme-site,
+.main-content.theme-site { background: var(--site-bg); }
+html:has(> body.theme-site) { background: var(--site-bg); }
+
+.theme-site button,
+.theme-site input,
+.theme-site select,
+.theme-site textarea { font-family: inherit; }
+
+/* Campos sem estilo próprio (especificidade zero: qualquer classe ou estilo da página vence) */
+:where(.theme-site) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea) {
+  background-color: var(--site-bg);
+  color: #ffffff;
+  border: 1px solid var(--site-border);
+}
+:where(.theme-site) :where(input, select, textarea):focus { border-color: #ffffff; }
+:where(.theme-site) ::placeholder { color: #6b6b6b; }
+.theme-site input[type="checkbox"],
+.theme-site input[type="radio"] { accent-color: #ffffff; }
+
+/* Cartões */
+.theme-site .card {
+  background: var(--site-surface);
+  border-color: var(--site-border);
+  border-radius: 16px;
+  box-shadow: none;
+}
+.theme-site .card:hover { box-shadow: none; }
+
+/* Botões */
+.theme-site .btn-primary { background: #ffffff; color: #000000; box-shadow: none; }
+.theme-site .btn-primary:hover { background: #e5e5e5; transform: none; }
+.theme-site .btn-secondary,
+.theme-site .btn-outline { background: var(--site-surface-2); border: 1px solid var(--site-border); color: #ffffff; }
+.theme-site .btn-secondary:hover,
+.theme-site .btn-outline:hover { background: var(--site-surface-3); }
+.theme-site .btn-success:hover,
+.theme-site .btn-danger:hover { transform: none; }
+.theme-site .btn-close { background: var(--site-surface-3); color: var(--site-muted); }
+.theme-site .btn-close:hover { background: #333333; color: #ffffff; }
+.theme-site .btn-icon { background: var(--site-surface-3); color: #ffffff; }
+.theme-site .btn-icon:hover { background: #333333; color: #ffffff; box-shadow: none; }
+.theme-site .btn-icon.danger { background: rgba(239,68,68,0.12); color: #f87171; }
+.theme-site .btn-icon.danger:hover { background: rgba(239,68,68,0.22); color: #fca5a5; box-shadow: none; }
+.theme-site .btn-action-text { color: #ffffff; }
+.theme-site .btn-action-text:hover { background: var(--site-surface-3); color: #ffffff; }
+
+/* Formulários */
+.theme-site .form-label { color: var(--site-soft); }
+.theme-site .form-input {
+  background: var(--site-bg);
+  border-color: var(--site-border);
+  color: #ffffff;
+  font-family: inherit;
+}
+.theme-site .form-input::placeholder { color: #6b6b6b; }
+.theme-site .form-input:focus { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+
+/* Tabelas */
+.theme-site .table-container { border-color: var(--site-border); }
+.theme-site .table { background: var(--site-surface); color: #ffffff; }
+.theme-site .table th { background: #1a1a1a; color: var(--site-muted); border-bottom-color: var(--site-border); }
+.theme-site .table td { border-bottom-color: var(--site-line); }
+.theme-site .table tbody tr:hover { background: #1a1a1a; }
+
+/* Selos */
+.theme-site .badge-green { background: rgba(34,197,94,0.14); color: #4ade80; }
+.theme-site .badge-blue { background: rgba(255,255,255,0.08); color: #ffffff; }
+.theme-site .badge-red { background: rgba(239,68,68,0.14); color: #f87171; }
+
+/* Modais */
+.theme-site .modal-overlay { background: rgba(0,0,0,0.65); }
+.theme-site .modal-content {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  color: #ffffff;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+}
+
+/* Listas de escolha antigas */
+.theme-site .dropdown-item:hover { background: #1f1f1f !important; }
+
+/* Busca de voluntário e calendário */
+.theme-site .vs-search-wrap { background: var(--site-bg); }
+.theme-site .vs-search-wrap.vs-focused { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.theme-site .vs-input,
+.theme-site .vs-selected-avatar,
+.theme-site .vs-option-avatar,
+.theme-site .dp-trigger,
+.theme-site .dp-day,
+.theme-site .dp-footer-btn { font-family: inherit; }
+.theme-site .vs-input { border: none; background: transparent; }
+.theme-site .vs-selected-avatar { background: #ffffff; color: #000000; }
+.theme-site .vs-clear:hover { background: rgba(255,255,255,0.10); }
+.theme-site .vs-option:hover { background: #1f1f1f; }
+.theme-site .dp-trigger { background: var(--site-bg); }
+.theme-site .dp-trigger:hover,
+.theme-site .dp-trigger-open { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.theme-site .dp-day-selected { background: #ffffff !important; color: #000000 !important; box-shadow: none; }
+.theme-site .dp-footer-clear:hover { background: var(--site-surface-3); color: #f87171; }
+
+/* Barras de rolagem */
+.theme-site .scrollbar-thin,
+.theme-site .custom-scrollbar { scrollbar-color: var(--site-border) transparent; }
+.theme-site .scrollbar-thin::-webkit-scrollbar-thumb,
+.theme-site .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--site-border); }
+.theme-site .scrollbar-thin::-webkit-scrollbar-thumb:hover,
+.theme-site .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #404040; }
+
+/* Classes auxiliares de cor usadas nas páginas */
+.theme-site .bg-gray-50,
+.theme-site .bg-slate-50 { background-color: var(--site-surface-2); }
+.theme-site .bg-slate-100,
+.theme-site .hover\:bg-gray-100:hover { background-color: var(--site-surface-3); }
+.theme-site .bg-red-100 { background-color: rgba(239,68,68,0.14); }
+.theme-site .bg-amber-100 { background-color: rgba(245,158,11,0.14); }
+.theme-site .bg-green-100 { background-color: rgba(34,197,94,0.14); }
+.theme-site .bg-blue-100 { background-color: rgba(255,255,255,0.08); }
+.theme-site .text-amber-500 { color: #fbbf24; }
+.theme-site .text-green-600 { color: #4ade80; }
+.theme-site .text-blue-600 { color: #ffffff; }
+.theme-site .text-danger { color: #f87171; }
+.theme-site .text-slate-400,
+.theme-site .text-slate-500 { color: var(--site-muted); }
+.theme-site .text-slate-600 { color: var(--site-soft); }
+.theme-site .text-slate-700 { color: #e5e5e5; }
+.theme-site .border-slate-100 { border-color: var(--site-line); }
+.theme-site .border-slate-200 { border-color: var(--site-border); }
+.theme-site .shadow-sm { box-shadow: none; }
+.theme-site .shadow-md { box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+
+/* Campo de escolha (mês, ano, zona…) e sua lista */
+.theme-site .ts-select {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.5rem 0.8rem; border-radius: 12px; cursor: pointer; white-space: nowrap;
+  background: var(--site-bg); border: 1px solid var(--site-border); color: #ffffff;
+  font-size: 0.85rem; font-weight: 600; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.theme-site .ts-select svg { color: var(--site-muted); flex-shrink: 0; transition: transform 0.2s, color 0.2s; }
+.theme-site .ts-select:hover { border-color: #525252; }
+.theme-site .ts-select.open,
+.theme-site .ts-select:focus-visible { border-color: #ffffff; box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.theme-site .ts-select.open svg { color: #ffffff; transform: rotate(180deg); }
+.theme-site .ts-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; min-width: 100%; z-index: 1000;
+  background: var(--site-surface); border: 1px solid var(--site-border); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.6); padding: 0.3rem;
+  max-height: 260px; overflow-y: auto; animation: fadeInDown 0.15s ease;
+  scrollbar-width: thin; scrollbar-color: var(--site-border) transparent;
+}
+.theme-site .ts-menu-item {
+  padding: 0.5rem 0.75rem; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  font-size: 0.85rem; font-weight: 500; color: var(--site-soft);
+  transition: background-color 0.15s, color 0.15s;
+}
+.theme-site .ts-menu-item:hover { background: #1f1f1f; color: #ffffff; }
+.theme-site .ts-menu-item.selected { background: rgba(255,255,255,0.10); color: #ffffff; font-weight: 700; }

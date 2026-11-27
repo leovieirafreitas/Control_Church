@@ -1,7 +1,17 @@
 const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = 'https://peaydhzdklbcjhumrrfm.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBlYXlkaHpka2xiY2podW1ycmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTQ1MDAsImV4cCI6MjA5MTczMDUwMH0.HtGv-xAbKk3TBrX2lIaQ5sn8ixcb9WK_VAu-OipO8Ec';
+// Nenhuma chave fica no código. Rode assim:
+//   SUPABASE_URL=https://xxxx.supabase.co SUPABASE_KEY=... node scratch/check_db.cjs
+function requireEnv(names) {
+  for (const name of names) {
+    if (process.env[name]) return process.env[name];
+  }
+  console.error(`Falta a variável de ambiente ${names[0]}. Exemplo: ${names[0]}=... node scratch/check_db.cjs`);
+  process.exit(1);
+}
+
+const supabaseUrl = requireEnv(['SUPABASE_URL', 'VITE_SUPABASE_URL']);
+const supabaseKey = requireEnv(['SUPABASE_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'VITE_SUPABASE_ANON_KEY']);
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
